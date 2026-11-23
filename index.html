@@ -5,62 +5,96 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>바이낸스 차트</title>
 <style>
-:root{--bg:#131722;--panel:#1e222d;--line:#2a2e39;--ink:#d1d4dc;--mute:#787b86;--up:#26a69a;--down:#ef5350;--acc:#2962ff;--star:#f7c548}
+:root{--bg:#161a25;--bg2:#1e222d;--line:#2a2e39;--ink:#d1d4dc;--mute:#787b86;--up:#2ebd85;--down:#f6465d;--acc:#2962ff;--star:#f0b90b}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,"Segoe UI","Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px/1.4 -apple-system,"Segoe UI","Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden}
 #app{display:flex;flex-direction:column;height:100%}
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 12px;border-bottom:1px solid var(--line)}
-.sym{display:flex;gap:6px;align-items:center}
-select,input,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;height:34px;padding:0 10px}
-input{width:120px;text-transform:uppercase}
-button{cursor:pointer}
+button,select,input{font:inherit;color:var(--ink)}
+button{cursor:pointer;background:none;border:0}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-#star{width:34px;padding:0;font-size:18px;line-height:1;color:var(--mute)}
+/* 상단 */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.sym{display:flex;gap:6px;align-items:center}
+.seg{display:flex;background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:2px;height:32px}
+.seg button{padding:0 10px;border-radius:4px;color:var(--mute);font-size:12px}
+.seg button.on{background:var(--line);color:var(--ink)}
+select,input{background:var(--bg2);border:1px solid var(--line);border-radius:6px;height:32px;padding:0 8px}
+input{width:104px;text-transform:uppercase}
+#star{width:32px;height:32px;font-size:18px;color:var(--mute)}
 #star.on{color:var(--star)}
-.price{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.price{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
 .chg{font-weight:600;font-variant-numeric:tabular-nums}
-.stats{display:flex;gap:14px;flex-wrap:wrap;color:var(--mute);font-size:12px}
+.stats{display:flex;gap:12px;flex-wrap:wrap;color:var(--mute);font-size:12px}
 .stats b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums;margin-left:4px}
-.favs{display:flex;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line);overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+/* 즐겨찾기 */
+.favs{display:flex;gap:6px;padding:5px 8px;border-bottom:1px solid var(--line);overflow-x:auto;white-space:nowrap;scrollbar-width:none}
 .favs::-webkit-scrollbar{display:none}
-.fav{display:inline-flex;align-items:center;gap:6px;flex:none;height:30px;padding:0 4px 0 10px;border-radius:15px;background:var(--panel);border:1px solid var(--line);font-size:12px;font-variant-numeric:tabular-nums}
+.fav{display:inline-flex;align-items:center;flex:none;height:28px;padding:0 2px 0 10px;border-radius:14px;background:var(--bg2);border:1px solid var(--line);font-size:12px;font-variant-numeric:tabular-nums}
 .fav.on{border-color:var(--acc)}
+.fav .go{display:inline-flex;gap:6px;align-items:center;height:26px;font-size:12px;padding:0}
 .fav .n{font-weight:600}
-.fav .x{background:none;border:0;height:26px;width:24px;padding:0;color:var(--mute);font-size:14px}
-.fav .go{background:none;border:0;height:28px;padding:0;display:inline-flex;gap:6px;align-items:center;font-size:12px}
-.favs .empty{color:var(--mute);font-size:12px;padding:6px 4px}
-.bar{display:flex;align-items:center;gap:4px;padding:4px 8px;border-bottom:1px solid var(--line);overflow-x:auto;white-space:nowrap}
-.tf{background:none;border:0;height:30px;padding:0 9px;color:var(--mute);border-radius:4px;flex:none}
-.tf.on{color:var(--ink);background:var(--panel)}
+.fav .m{font-size:10px;color:var(--star);border:1px solid rgba(240,185,11,.5);border-radius:3px;padding:0 3px}
+.fav .x{width:24px;height:26px;color:var(--mute);font-size:14px}
+.favs .empty{color:var(--mute);font-size:12px;padding:5px 4px}
+/* 툴바 */
+.bar{display:flex;align-items:center;gap:2px;padding:3px 8px;border-bottom:1px solid var(--line);overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.bar::-webkit-scrollbar{display:none}
+.bar .lbl{color:var(--mute);margin-right:4px}
+.tf{height:30px;padding:0 8px;color:var(--mute);border-radius:4px;flex:none;font-weight:500}
+.tf.on{color:var(--ink);font-weight:700}
+.tf[hidden]{display:none}
 .sep{width:1px;height:18px;background:var(--line);margin:0 6px;flex:none}
-.tog{background:none;border:0;height:30px;padding:0 8px;color:var(--mute);font-size:13px;flex:none}
-.tog.on{color:var(--ink)}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
-#wrap{position:relative;flex:1}
+.tool{height:30px;padding:0 8px;color:var(--mute);flex:none;border-radius:4px}
+.tool:hover,.tf:hover{background:var(--bg2);color:var(--ink)}
+/* 차트 */
+#wrap{position:relative;flex:1;overflow:hidden}
 #chart{position:absolute;inset:0}
-.lg{position:absolute;left:10px;z-index:3;pointer-events:none;font-size:12px;font-variant-numeric:tabular-nums;line-height:1.6;text-shadow:0 0 4px var(--bg),0 0 4px var(--bg)}
-#legend{top:8px}
-#legend .t{font-weight:600;font-size:13px;margin-right:8px}
-.lg span{margin-right:8px}
-.k{color:var(--mute)}
-#status{position:absolute;right:70px;top:8px;z-index:3;font-size:12px;color:var(--mute)}
+.lg{position:absolute;left:8px;z-index:3;font-size:12px;font-variant-numeric:tabular-nums;pointer-events:none;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
+.lg .row{display:flex;align-items:center;gap:6px;min-height:20px;width:max-content;pointer-events:auto;border-radius:3px;padding-right:4px}
+.lg .row:hover{background:rgba(42,46,57,.6)}
+.lg .off .nm,.lg .off .v{opacity:.45}
+.lg .off .v{display:none}
+.eye{width:20px;height:20px;padding:0;color:var(--mute);display:inline-flex;align-items:center;justify-content:center}
+.eye svg{width:15px;height:15px}
+.nm{color:var(--mute)}
+#legend{top:6px}
+#legend .head{font-size:13px;gap:8px;flex-wrap:wrap;width:auto;max-width:calc(100vw - 120px)}
+#legend .head .t{font-weight:600;color:var(--ink)}
+#legend .head .k{color:var(--mute);margin-right:2px}
+#fold{width:26px;height:20px;margin-top:2px;border:1px solid var(--line);border-radius:3px;color:var(--mute);background:rgba(22,26,37,.7);pointer-events:auto;font-size:11px}
+#legend.folded .ind{display:none}
+.band{position:absolute;left:0;z-index:1;background:rgba(126,87,194,.1);pointer-events:none;display:none}
+.divider{position:absolute;left:0;right:0;height:1px;background:var(--line);z-index:2;pointer-events:none;display:none}
+#status{position:absolute;right:76px;top:8px;z-index:3;font-size:11px;color:var(--mute);pointer-events:none}
 #status i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mute);margin-right:5px}
 #status.live i{background:var(--up)}
-.divider{position:absolute;left:0;right:60px;height:1px;background:var(--line);z-index:2;pointer-events:none;display:none}
-#msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:5;background:rgba(19,23,34,.85);text-align:center;padding:20px}
+#toLive{position:absolute;z-index:4;right:78px;width:30px;height:30px;border-radius:15px;background:var(--bg2);border:1px solid var(--line);color:var(--ink);font-size:15px;display:none;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:6;background:rgba(22,26,37,.88);text-align:center;padding:20px;line-height:1.6}
 #msg.show{display:flex}
-@media(max-width:600px){.price{font-size:18px}.stats{font-size:11px;gap:10px}input{width:90px}#status{right:60px}.lg{font-size:11px}}
+/* 지표 패널 */
+#panel{position:absolute;top:6px;right:76px;z-index:7;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:8px;display:none;min-width:190px;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+#panel.show{display:block}
+#panel label{display:flex;align-items:center;gap:8px;height:34px;padding:0 6px;border-radius:4px;cursor:pointer}
+#panel label:hover{background:var(--line)}
+#panel input{width:16px;height:16px;accent-color:var(--acc)}
+#panel .sw{width:12px;height:3px;border-radius:2px}
+/* 하단 바 */
+.foot{display:flex;align-items:center;gap:4px;padding:3px 8px;border-top:1px solid var(--line);height:36px}
+.foot .sp{flex:1}
+#clock{font-variant-numeric:tabular-nums;color:var(--ink);margin-right:8px;font-size:12px}
+.mode{height:28px;padding:0 9px;border-radius:4px;color:var(--mute);font-size:12px}
+.mode.on{background:var(--line);color:var(--ink)}
+#reset{height:28px;padding:0 10px;border-radius:4px;color:var(--ink);background:var(--bg2);border:1px solid var(--line);font-size:12px;display:inline-flex;align-items:center;gap:5px}
+@media(max-width:600px){.price{font-size:17px}.stats{font-size:11px;gap:8px}input{width:84px}#status{right:66px}#toLive,#panel{right:66px}.lg{font-size:11px}#clock{display:none}}
 </style>
 </head>
 <body>
 <div id="app">
   <div class="top">
     <div class="sym">
+      <div class="seg" id="mkt"><button data-m="F">선물</button><button data-m="S">현물</button></div>
       <button id="star" aria-label="즐겨찾기 추가/제거" title="즐겨찾기">☆</button>
-      <select id="pick" aria-label="코인 선택">
-        <option>BTCUSDT</option><option>ETHUSDT</option><option>SOLUSDT</option><option>XRPUSDT</option>
-        <option>BNBUSDT</option><option>DOGEUSDT</option><option>ADAUSDT</option><option>SUIUSDT</option>
-      </select>
+      <select id="pick" aria-label="코인 선택"></select>
       <input id="custom" placeholder="직접 입력" aria-label="심볼 직접 입력" autocomplete="off">
     </div>
     <div><span class="price" id="px">-</span> <span class="chg" id="chg"></span></div>
@@ -71,107 +105,137 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   </div>
   <div class="favs" id="favs"></div>
   <div class="bar">
-    <button class="tf" data-i="1m">1분</button><button class="tf" data-i="5m">5분</button><button class="tf" data-i="15m">15분</button>
-    <button class="tf" data-i="1h">1시간</button><button class="tf on" data-i="4h">4시간</button><button class="tf" data-i="1d">1일</button><button class="tf" data-i="1w">1주</button>
+    <span class="lbl">Time</span>
+    <button class="tf" data-i="1s">1s</button><button class="tf" data-i="1m">1m</button><button class="tf" data-i="5m">5m</button>
+    <button class="tf" data-i="15m">15m</button><button class="tf" data-i="1h">1H</button><button class="tf" data-i="4h">4H</button>
+    <button class="tf" data-i="1d">1D</button><button class="tf" data-i="1w">1W</button><button class="tf" data-i="1M">1M</button>
     <span class="sep"></span>
-    <button class="tog" data-m="7"><span class="dot" style="background:#f7c548"></span>MA7</button>
-    <button class="tog" data-m="25"><span class="dot" style="background:#e040fb"></span>MA25</button>
-    <button class="tog" data-m="50"><span class="dot" style="background:#29b6f6"></span>MA50</button>
-    <button class="tog" data-m="100"><span class="dot" style="background:#66bb6a"></span>MA100</button>
-    <button class="tog" data-m="200"><span class="dot" style="background:#f5f5f5"></span>MA200</button>
-    <button class="tog" data-m="vwma"><span class="dot" style="background:#ff9800"></span>VWMA100</button>
-    <button class="tog" data-m="bb"><span class="dot" style="background:#9e9e9e"></span>BB(20,2)</button>
-    <span class="sep"></span>
-    <button class="tog" data-m="vol"><span class="dot" style="background:#26a69a"></span>거래량</button>
-    <button class="tog" data-m="rsi"><span class="dot" style="background:#b388ff"></span>RSI14</button>
+    <button class="tool" id="indBtn">ƒx 지표</button>
   </div>
   <div id="wrap">
     <div id="chart"></div>
-    <div id="legend" class="lg"></div>
-    <div id="vlegend" class="lg"></div>
-    <div id="rlegend" class="lg"></div>
+    <div id="band" class="band"></div>
     <div id="d1" class="divider"></div><div id="d2" class="divider"></div>
+    <div id="legend" class="lg"></div>
+    <div id="rlegend" class="lg"></div>
+    <div id="vlegend" class="lg"></div>
     <div id="status"><i></i><span>연결 중</span></div>
+    <button id="toLive" aria-label="최신 캔들로 이동" title="최신 캔들로 이동">»</button>
+    <div id="panel"></div>
     <div id="msg"></div>
+  </div>
+  <div class="foot">
+    <button id="reset" title="확대/이동 초기화">⟲ 초기화</button>
+    <span class="sp"></span>
+    <span id="clock"></span>
+    <button class="mode" id="mPct">%</button><button class="mode" id="mLog">log</button><button class="mode on" id="mAuto">auto</button>
   </div>
 </div>
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <script>
 {
-const REST = ['https://data-api.binance.vision', 'https://api.binance.com'];
-const WSS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'];
-const KST = 9 * 3600;
+const MARKETS = {
+  S: { name: '현물', rest: ['https://data-api.binance.vision', 'https://api.binance.com'], pre: '/api/v3', ws: ['wss://data-stream.binance.vision', 'wss://stream.binance.com:9443'],
+       list: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT', 'DOGEUSDT', 'ADAUSDT', 'SUIUSDT'] },
+  F: { name: '무기한', rest: ['https://fapi.binance.com'], pre: '/fapi/v1', ws: ['wss://fstream.binance.com'],
+       list: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT', 'DOGEUSDT', 'NVDAUSDT'] }
+};
+const KST = 9 * 3600, BARS = 150;
 const $ = id => document.getElementById(id);
 const save = (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} };
 const load = (k, d) => { try { return localStorage.getItem(k) || d } catch (e) { return d } };
 const json = (k, d) => { try { return JSON.parse(load(k, '')) || d } catch (e) { return d } };
 
-let symbol = load('bc_sym', 'BTCUSDT'), interval = load('bc_int', '4h');
-let bars = [], ws = null, tickerWs = null, favWs = null, loadingMore = false, noMore = false, gen = 0, restBase = REST[0];
-const MA = [[7, '#f7c548'], [25, '#e040fb'], [50, '#29b6f6'], [100, '#66bb6a'], [200, '#f5f5f5']];
-const PER = MA.map(m => m[0]), VW = 100;
-const show = Object.assign({ 7: true, 25: true, 50: true, 100: false, 200: true, vwma: true, bb: false, vol: true, rsi: true }, json('bc_show3', {}));
-let favs = json('bc_favs', ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT']);
+// 지표 정의 (스크린샷 색상 기준)
+const IND = [
+  { k: '7', name: 'MA 7 close 0', color: '#f0b90b', p: 7 },
+  { k: '25', name: 'MA 25 close 0', color: '#d89a3a', p: 25 },
+  { k: '50', name: 'MA 50 close 0', color: '#2962ff', p: 50 },
+  { k: '100', name: 'MA 100 close 0', color: '#f23645', p: 100 },
+  { k: '200', name: 'MA 200 close 0', color: '#22ab94', p: 200 },
+  { k: 'vwma', name: 'VWMA 100', color: '#ffffff', p: 100, w: 2 },
+  { k: 'bb', name: 'BB 20 2', color: '#9598a1', p: 20 }
+];
+const PANES = [{ k: 'rsi', name: 'RSI 14', color: '#f0a03c' }, { k: 'vol', name: 'Volume', color: '#2ebd85' }];
+
+let market = load('bc_mkt', 'F'), symbol = load('bc_sym', 'BTCUSDT'), interval = load('bc_int', '1m');
+if (!MARKETS[market]) market = 'F';
+let bars = [], ind = {}, ws = null, tickerWs = null, loadingMore = false, noMore = false, gen = 0;
+const restIdx = { S: 0, F: 0 };
+const show = Object.assign({ 7: false, 25: true, 50: true, 100: true, 200: true, vwma: true, bb: false, rsi: true, vol: true }, json('bc_show4', {}));
+let favs = json('bc_favs', ['F:BTCUSDT', 'F:ETHUSDT', 'S:BTCUSDT']).map(f => f.includes(':') ? f : 'S:' + f);
 const favData = {};
 
+// ── 차트
 const chart = LightweightCharts.createChart($('chart'), {
   autoSize: true,
-  layout: { background: { color: '#131722' }, textColor: '#b2b5be', fontSize: 12 },
-  grid: { vertLines: { color: '#1f2330' }, horzLines: { color: '#1f2330' } },
+  layout: { background: { color: '#161a25' }, textColor: '#b2b5be', fontSize: 11 },
+  grid: { vertLines: { color: '#232733' }, horzLines: { color: '#232733' } },
   crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
   rightPriceScale: { borderColor: '#2a2e39' },
-  timeScale: { borderColor: '#2a2e39', timeVisible: true, secondsVisible: false, rightOffset: 6 },
+  timeScale: { borderColor: '#2a2e39', timeVisible: true, secondsVisible: false, rightOffset: 8 },
   localization: { locale: 'ko-KR' }
 });
-const lineOpt = (c, scale) => ({ color: c, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...(scale ? { priceScaleId: scale } : {}) });
-const candle = chart.addCandlestickSeries({ upColor: '#26a69a', downColor: '#ef5350', borderVisible: false, wickUpColor: '#26a69a', wickDownColor: '#ef5350' });
-const ma = {}; MA.forEach(([p, c]) => ma[p] = chart.addLineSeries(lineOpt(c)));
-const vwmaS = chart.addLineSeries({ ...lineOpt('#ff9800'), lineWidth: 2 });
-const bb = { u: chart.addLineSeries(lineOpt('#9e9e9e')), m: chart.addLineSeries({ ...lineOpt('#9e9e9e'), lineStyle: 2 }), l: chart.addLineSeries(lineOpt('#9e9e9e')) };
-const vol = chart.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
-const volMa = chart.addLineSeries({ ...lineOpt('#f7c548', 'vol'), priceFormat: { type: 'volume' } });
-const rsiS = chart.addLineSeries({ color: '#b388ff', lineWidth: 1.5, priceScaleId: 'rsi', priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: { type: 'price', precision: 2, minMove: 0.01 }, autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) });
-rsiS.createPriceLine({ price: 70, color: 'rgba(239,83,80,.6)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
-rsiS.createPriceLine({ price: 50, color: 'rgba(120,123,134,.4)', lineWidth: 1, lineStyle: 3, axisLabelVisible: false });
-rsiS.createPriceLine({ price: 30, color: 'rgba(38,166,154,.6)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+const candle = chart.addCandlestickSeries({ upColor: '#2ebd85', downColor: '#f6465d', borderVisible: false, wickUpColor: '#2ebd85', wickDownColor: '#f6465d' });
+const line = (c, w = 1, extra = {}) => chart.addLineSeries({ color: c, lineWidth: w, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, ...extra });
+const S = {};
+IND.forEach(d => { if (d.k !== 'bb') S[d.k] = line(d.color, d.w || 1.5); });
+S.bbU = line('#9598a1', 1, { lastValueVisible: false }); S.bbM = line('#9598a1', 1, { lastValueVisible: false, lineStyle: 2 }); S.bbL = line('#9598a1', 1, { lastValueVisible: false });
+S.rsi = chart.addLineSeries({ color: '#f0a03c', lineWidth: 1, priceScaleId: 'rsi', priceLineVisible: false, crosshairMarkerVisible: false,
+  priceFormat: { type: 'price', precision: 2, minMove: 0.01 }, autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) });
+[70, 30].forEach(p => S.rsi.createPriceLine({ price: p, color: 'rgba(149,152,161,.55)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false }));
+S.rsi.createPriceLine({ price: 50, color: 'rgba(149,152,161,.25)', lineWidth: 1, lineStyle: 3, axisLabelVisible: false });
+S.vol = chart.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'volume' }, priceLineVisible: false });
 
-// 영역 배치: 가격 / 거래량 / RSI
+// ── 영역 배치: 가격 / RSI / 거래량
+let M = {};
 function layout() {
-  const v = show.vol, r = show.rsi;
-  let main, vm, rm;
-  if (v && r) { main = { top: .05, bottom: .42 }; vm = { top: .6, bottom: .23 }; rm = { top: .8, bottom: .02 }; }
-  else if (v) { main = { top: .06, bottom: .27 }; vm = { top: .76, bottom: 0 }; }
-  else if (r) { main = { top: .05, bottom: .27 }; rm = { top: .77, bottom: .02 }; }
-  else main = { top: .06, bottom: .06 };
-  chart.priceScale('right').applyOptions({ scaleMargins: main });
-  if (vm) chart.priceScale('vol').applyOptions({ scaleMargins: vm });
-  if (rm) chart.priceScale('rsi').applyOptions({ scaleMargins: rm });
-  const H = $('wrap').clientHeight - 28;
-  const place = (el, frac) => { el.style.display = frac == null ? 'none' : 'block'; if (frac != null) el.style.top = (H * frac) + 'px'; };
-  place($('vlegend'), v ? vm.top - .02 : null); place($('d1'), v ? vm.top - .025 : null);
-  place($('rlegend'), r ? rm.top - .015 : null); place($('d2'), r ? rm.top - .02 : null);
+  const r = show.rsi, v = show.vol;
+  if (r && v) M = { main: { top: .05, bottom: .35 }, rsi: { top: .68, bottom: .18 }, vol: { top: .85, bottom: 0 } };
+  else if (r) M = { main: { top: .05, bottom: .25 }, rsi: { top: .79, bottom: .02 } };
+  else if (v) M = { main: { top: .05, bottom: .2 }, vol: { top: .83, bottom: 0 } };
+  else M = { main: { top: .06, bottom: .05 } };
+  chart.priceScale('right').applyOptions({ scaleMargins: M.main });
+  if (M.rsi) chart.priceScale('rsi').applyOptions({ scaleMargins: M.rsi });
+  if (M.vol) chart.priceScale('vol').applyOptions({ scaleMargins: M.vol });
+  requestAnimationFrame(overlay);
 }
-new ResizeObserver(layout).observe($('wrap'));
+function overlay() {
+  const H = $('wrap').clientHeight - (chart.timeScale().height() || 28);
+  const W = chart.priceScale('right').width() || 60;
+  const at = (el, y) => { el.style.display = y == null ? 'none' : 'block'; if (y != null) el.style.top = Math.round(y) + 'px'; };
+  // 영역 경계선과 라벨 위치
+  const rTop = M.rsi ? H * (M.rsi.top - .035) : null, vTop = M.vol ? H * (M.vol.top - .03) : null;
+  at($('d1'), rTop); at($('d2'), vTop);
+  at($('rlegend'), rTop == null ? null : rTop + 3); at($('vlegend'), vTop == null ? null : vTop + 3);
+  // RSI 30~70 밴드
+  const band = $('band');
+  if (M.rsi && bars.length) {
+    const y1 = S.rsi.priceToCoordinate(70), y2 = S.rsi.priceToCoordinate(30);
+    if (y1 != null && y2 != null) { band.style.display = 'block'; band.style.top = y1 + 'px'; band.style.height = (y2 - y1) + 'px'; band.style.right = W + 'px'; }
+  } else band.style.display = 'none';
+  $('toLive').style.top = (H - 40) + 'px';
+}
+new ResizeObserver(() => requestAnimationFrame(overlay)).observe($('wrap'));
 
-const decimals = p => p >= 1000 ? 2 : p >= 1 ? 4 : p >= 0.01 ? 5 : 8;
+// ── 포맷
+const decimals = p => p >= 1000 ? 2 : p >= 10 ? 3 : p >= 1 ? 4 : p >= 0.01 ? 5 : 8;
 const fmt = (v, d) => v == null || isNaN(v) ? '-' : Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
-const big = v => v == null || isNaN(v) ? '-' : v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : (+v).toFixed(2);
+const big = v => v == null || isNaN(v) ? '-' : v >= 1e9 ? (v / 1e9).toFixed(3) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(3) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(3) + 'K' : (+v).toFixed(2);
 const toBar = k => ({ time: Math.floor(k[0] / 1000) + KST, open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5], quote: +k[7] });
+const pad = n => String(n).padStart(2, '0');
 
-// 지표 계산 (index별 값 배열, 없으면 null)
-let ind = {};
+// ── 지표 계산
 function compute() {
-  const n = bars.length, out = { vwma: [], vma: [], bu: [], bm: [], bl: [], rsi: [] }, sums = {};
-  PER.forEach(p => { out[p] = []; sums[p] = 0; });
-  let pv = 0, vv = 0, vs = 0, ag = 0, al = 0;
+  const n = bars.length, out = { vwma: [], bu: [], bm: [], bl: [], rsi: [] }, sums = {}, P = [7, 25, 50, 100, 200];
+  P.forEach(p => { out[p] = []; sums[p] = 0; });
+  let pv = 0, vv = 0, ag = 0, al = 0;
   for (let i = 0; i < n; i++) {
     const b = bars[i];
-    for (const p of PER) { sums[p] += b.close; if (i >= p) sums[p] -= bars[i - p].close; out[p][i] = i >= p - 1 ? sums[p] / p : null; }
-    pv += b.close * b.volume; vv += b.volume; vs += b.volume;
-    if (i >= VW) { const o = bars[i - VW]; pv -= o.close * o.volume; vv -= o.volume; }
-    if (i >= 20) vs -= bars[i - 20].volume;
-    out.vwma[i] = i >= VW - 1 && vv > 0 ? pv / vv : null;
-    out.vma[i] = i >= 19 ? vs / 20 : null;
+    for (const p of P) { sums[p] += b.close; if (i >= p) sums[p] -= bars[i - p].close; out[p][i] = i >= p - 1 ? sums[p] / p : null; }
+    pv += b.close * b.volume; vv += b.volume;
+    if (i >= 100) { const o = bars[i - 100]; pv -= o.close * o.volume; vv -= o.volume; }
+    out.vwma[i] = i >= 99 && vv > 0 ? pv / vv : null;
     if (i >= 19) {
       let s = 0; for (let j = i - 19; j <= i; j++) s += bars[j].close;
       const m = s / 20; let q = 0; for (let j = i - 19; j <= i; j++) q += (bars[j].close - m) ** 2;
@@ -186,70 +250,69 @@ function compute() {
   }
   ind = out;
 }
-const series = key => bars.map((b, i) => ind[key][i] == null ? null : { time: b.time, value: ind[key][i] }).filter(Boolean);
-const volBar = b => ({ time: b.time, value: b.volume, color: b.close >= b.open ? 'rgba(38,166,154,.55)' : 'rgba(239,83,80,.55)' });
+const series = key => { const a = []; for (let i = 0; i < bars.length; i++) if (ind[key][i] != null) a.push({ time: bars[i].time, value: ind[key][i] }); return a; };
+const volBar = b => ({ time: b.time, value: b.volume, color: b.close >= b.open ? 'rgba(46,189,133,.6)' : 'rgba(246,70,93,.6)' });
 
 function drawIndicators() {
   compute();
-  for (const p of PER) ma[p].setData(show[p] ? series(p) : []);
-  vwmaS.setData(show.vwma ? series('vwma') : []);
-  bb.u.setData(show.bb ? series('bu') : []); bb.m.setData(show.bb ? series('bm') : []); bb.l.setData(show.bb ? series('bl') : []);
-  vol.setData(show.vol ? bars.map(volBar) : []); volMa.setData(show.vol ? series('vma') : []);
-  rsiS.setData(show.rsi ? series('rsi') : []);
+  for (const k of ['7', '25', '50', '100', '200', 'vwma']) S[k].setData(show[k] ? series(k) : []);
+  S.bbU.setData(show.bb ? series('bu') : []); S.bbM.setData(show.bb ? series('bm') : []); S.bbL.setData(show.bb ? series('bl') : []);
+  S.rsi.setData(show.rsi ? series('rsi') : []);
+  S.vol.setData(show.vol ? bars.map(volBar) : []);
   layout();
   if (!hovering) legend();
 }
 let pending = false;
 const drawSoon = () => { if (pending) return; pending = true; setTimeout(() => { pending = false; drawIndicators(); }, 400); };
-
 function setPrecision() {
-  const d = decimals(bars.length ? bars[bars.length - 1].close : 1);
-  const f = { type: 'price', precision: d, minMove: 1 / 10 ** d };
-  [candle, vwmaS, ...Object.values(ma), ...Object.values(bb)].forEach(s => s.applyOptions({ priceFormat: f }));
+  const d = decimals(bars.length ? bars[bars.length - 1].close : 1), f = { type: 'price', precision: d, minMove: 1 / 10 ** d };
+  [candle, S[7], S[25], S[50], S[100], S[200], S.vwma, S.bbU, S.bbM, S.bbL].forEach(s => s.applyOptions({ priceFormat: f }));
 }
 
-async function api(path) {
-  let err;
-  for (const base of [restBase, ...REST.filter(b => b !== restBase)]) {
+// ── 네트워크
+async function api(m, path) {
+  const mk = MARKETS[m]; let err;
+  for (let t = 0; t < mk.rest.length; t++) {
+    const idx = (restIdx[m] + t) % mk.rest.length;
     try {
-      const r = await fetch(base + path);
+      const r = await fetch(mk.rest[idx] + mk.pre + path);
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.msg || ('HTTP ' + r.status)); }
-      restBase = base; return await r.json();
+      restIdx[m] = idx; return await r.json();
     } catch (e) { err = e; if (/Invalid symbol/i.test(e.message)) break; }
   }
   throw err;
 }
-function msg(t) { $('msg').textContent = t || ''; $('msg').classList.toggle('show', !!t); }
-function status(live, t) { $('status').classList.toggle('live', live); $('status').lastChild.textContent = t; }
-
-function openWs(path, onmsg, alive, set, i = 0, onopen) {
-  const s = new WebSocket(WSS[i % WSS.length] + path);
+function openWs(m, path, onmsg, alive, set, i = 0, onopen) {
+  const urls = MARKETS[m].ws, s = new WebSocket(urls[i % urls.length] + path);
   s.onopen = onopen || null;
   s.onmessage = e => { if (alive()) onmsg(JSON.parse(e.data)); };
-  s.onclose = () => { if (!alive()) return; setTimeout(() => { if (alive()) set(openWs(path, onmsg, alive, set, i + 1, onopen)); }, 2000); };
+  s.onclose = () => { if (!alive()) return; setTimeout(() => { if (alive()) set(openWs(m, path, onmsg, alive, set, i + 1, onopen)); }, 2000); };
   return s;
 }
 const closeWs = s => { if (s) { s.onclose = null; try { s.close() } catch (e) {} } };
+function msg(t) { $('msg').textContent = t || ''; $('msg').classList.toggle('show', !!t); }
+function status(live, t) { $('status').classList.toggle('live', live); $('status').lastChild.textContent = t; }
 
 async function start() {
-  const my = ++gen, alive = () => my === gen;
+  const my = ++gen, alive = () => my === gen, m = market;
   bars = []; noMore = false; msg('불러오는 중…'); status(false, '연결 중');
   closeWs(ws); closeWs(tickerWs);
-  updateStar(); renderFavs();
+  syncControls();
   try {
-    const data = await api(`/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=1000`);
+    const data = await api(m, `/klines?symbol=${symbol}&interval=${interval}&limit=1000`);
     if (!alive()) return;
     bars = data.map(toBar);
+    chart.applyOptions({ timeScale: { secondsVisible: interval === '1s' } });
     setPrecision();
     candle.setData(bars);
     drawIndicators();
-    chart.timeScale().setVisibleLogicalRange({ from: bars.length - 150, to: bars.length + 6 });
+    resetView();
     msg('');
-    ws = openWs(`/ws/${symbol.toLowerCase()}@kline_${interval}`, onKline, alive, s => { ws = s; status(false, '재연결 중'); }, 0, () => status(true, '실시간'));
-    ticker(alive);
+    ws = openWs(m, `/ws/${symbol.toLowerCase()}@kline_${interval}`, onKline, alive, s => { ws = s; status(false, '재연결 중'); }, 0, () => status(true, '실시간'));
+    ticker(m, alive);
   } catch (e) {
     if (!alive()) return;
-    msg(`데이터를 불러오지 못했어요 (${e.message}). 심볼이 바이낸스 현물에 있는지 확인해 주세요.`);
+    msg(`${symbol} ${MARKETS[m].name} 데이터를 불러오지 못했어요 (${e.message}).\n심볼이 바이낸스 ${m === 'F' ? '선물' : '현물'}에 있는지 확인하거나 ${m === 'F' ? '현물' : '선물'}로 바꿔 보세요.`);
     status(false, '오류');
   }
 }
@@ -261,30 +324,27 @@ function onKline(d) {
   else if (!last || b.time > last.time) bars.push(b);
   else return;
   candle.update(b);
-  if (show.vol) vol.update(volBar(b));
+  if (show.vol) S.vol.update(volBar(b));
   drawSoon();
   document.title = `${fmt(b.close, decimals(b.close))} ${symbol}`;
 }
-function ticker(alive) {
+function ticker(m, alive) {
   const paint = t => {
     const c = +(t.c ?? t.lastPrice), p = +(t.P ?? t.priceChangePercent), d = decimals(c), col = p >= 0 ? 'var(--up)' : 'var(--down)';
     $('px').textContent = fmt(c, d); $('px').style.color = col;
     $('chg').textContent = (p >= 0 ? '+' : '') + p.toFixed(2) + '%'; $('chg').style.color = col;
-    $('hi').textContent = fmt(+(t.h ?? t.highPrice), d);
-    $('lo').textContent = fmt(+(t.l ?? t.lowPrice), d);
-    $('bv').textContent = big(+(t.v ?? t.volume));
-    $('qv').textContent = big(+(t.q ?? t.quoteVolume));
+    $('hi').textContent = fmt(+(t.h ?? t.highPrice), d); $('lo').textContent = fmt(+(t.l ?? t.lowPrice), d);
+    $('bv').textContent = big(+(t.v ?? t.volume)); $('qv').textContent = big(+(t.q ?? t.quoteVolume));
   };
-  api(`/api/v3/ticker/24hr?symbol=${symbol}`).then(t => { if (alive()) paint(t); }).catch(() => {});
-  tickerWs = openWs(`/ws/${symbol.toLowerCase()}@ticker`, paint, alive, s => tickerWs = s);
+  api(m, `/ticker/24hr?symbol=${symbol}`).then(t => { if (alive()) paint(t); }).catch(() => {});
+  tickerWs = openWs(m, `/ws/${symbol.toLowerCase()}@ticker`, paint, alive, s => tickerWs = s);
 }
-
 async function loadMore() {
   if (loadingMore || noMore || !bars.length) return;
   loadingMore = true; const my = gen;
   try {
     const end = (bars[0].time - KST) * 1000 - 1;
-    const data = await api(`/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=1000&endTime=${end}`);
+    const data = await api(market, `/klines?symbol=${symbol}&interval=${interval}&limit=1000&endTime=${end}`);
     if (my !== gen) return;
     if (!data.length) { noMore = true; return; }
     const range = chart.timeScale().getVisibleLogicalRange();
@@ -293,101 +353,167 @@ async function loadMore() {
     if (range) chart.timeScale().setVisibleLogicalRange({ from: range.from + data.length, to: range.to + data.length });
   } catch (e) {} finally { loadingMore = false; }
 }
-chart.timeScale().subscribeVisibleLogicalRangeChange(r => { if (r && r.from < 30) loadMore(); });
+chart.timeScale().subscribeVisibleLogicalRangeChange(r => {
+  if (!r) return;
+  if (r.from < 30) loadMore();
+  $('toLive').style.display = bars.length && r.to < bars.length - 3 ? 'block' : 'none';
+  requestAnimationFrame(overlay);
+});
 
-// 범례
+// ── 초기화 / 가격축 모드
+function resetView() {
+  chart.priceScale('right').applyOptions({ autoScale: true });
+  chart.priceScale('rsi').applyOptions({ autoScale: true });
+  chart.priceScale('vol').applyOptions({ autoScale: true });
+  chart.timeScale().applyOptions({ rightOffset: 8 });
+  if (bars.length) chart.timeScale().setVisibleLogicalRange({ from: bars.length - BARS, to: bars.length + 8 });
+  $('mAuto').classList.add('on');
+  requestAnimationFrame(overlay);
+}
+$('reset').onclick = resetView;
+$('toLive').onclick = () => chart.timeScale().scrollToRealTime();
+let scaleMode = +load('bc_mode', '0');
+function applyMode() {
+  chart.priceScale('right').applyOptions({ mode: scaleMode });
+  $('mLog').classList.toggle('on', scaleMode === 1); $('mPct').classList.toggle('on', scaleMode === 2);
+  save('bc_mode', String(scaleMode));
+}
+$('mLog').onclick = () => { scaleMode = scaleMode === 1 ? 0 : 1; applyMode(); };
+$('mPct').onclick = () => { scaleMode = scaleMode === 2 ? 0 : 2; applyMode(); };
+$('mAuto').onclick = () => { chart.priceScale('right').applyOptions({ autoScale: true }); $('mAuto').classList.add('on'); };
+// 가격축을 직접 끌면 auto 해제 표시
+$('chart').addEventListener('pointerdown', e => {
+  const W = chart.priceScale('right').width(), rect = $('chart').getBoundingClientRect();
+  if (e.clientX > rect.right - W) $('mAuto').classList.remove('on');
+});
+applyMode();
+setInterval(() => { const d = new Date(Date.now() + KST * 1000); $('clock').textContent = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} UTC+9`; }, 1000);
+
+// ── 범례 (한 번 만들고 값만 갱신)
+const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.6 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M3 3l18 18"/></svg>';
+$('legend').innerHTML =
+  `<div class="row head"><span class="t" id="lgT"></span><span><span class="k">O</span><span id="lgO"></span></span><span><span class="k">H</span><span id="lgH"></span></span><span><span class="k">L</span><span id="lgL"></span></span><span><span class="k">C</span><span id="lgC"></span></span><span id="lgD"></span></div>` +
+  IND.map(d => `<div class="row ind" data-k="${d.k}"><button class="eye" data-eye="${d.k}" aria-label="${d.name} 보이기/숨기기"></button><span class="nm">${d.name}</span><span class="v" id="lv${d.k}" style="color:${d.color === '#ffffff' ? 'var(--ink)' : d.color}"></span></div>`).join('') +
+  `<button id="fold" aria-label="지표 목록 접기">︿</button>`;
+$('rlegend').innerHTML = `<div class="row" data-k="rsi"><span class="nm">RSI 14</span><span class="v" id="lvrsi" style="color:#f0a03c"></span><span class="nm" id="lvrsiT"></span><button class="eye" data-eye="rsi" aria-label="RSI 숨기기"></button></div>`;
+$('vlegend').innerHTML = `<div class="row" data-k="vol"><span class="nm">Volume</span><span class="v" id="lvvol"></span><span class="nm" id="lvq"></span><button class="eye" data-eye="vol" aria-label="거래량 숨기기"></button></div>`;
+let folded = load('bc_fold', '0') === '1';
+const setFold = () => { $('legend').classList.toggle('folded', folded); $('fold').textContent = folded ? '﹀' : '︿'; };
+$('fold').onclick = () => { folded = !folded; save('bc_fold', folded ? '1' : '0'); setFold(); };
+setFold();
+
+function syncEyes() {
+  document.querySelectorAll('[data-eye]').forEach(b => { const on = !!show[b.dataset.eye]; b.innerHTML = on ? EYE : EYE_OFF; b.closest('.row').classList.toggle('off', !on); });
+  document.querySelectorAll('#panel input').forEach(c => c.checked = !!show[c.dataset.k]);
+}
+function toggle(k) { show[k] = !show[k]; save('bc_show4', JSON.stringify(show)); syncEyes(); drawIndicators(); }
+document.addEventListener('click', e => { const b = e.target.closest('[data-eye]'); if (b) toggle(b.dataset.eye); });
+
 let hovering = false;
-const pad = n => String(n).padStart(2, '0');
 function tlabel(t) {
   const d = new Date(t * 1000), day = `${d.getUTCFullYear()}.${pad(d.getUTCMonth() + 1)}.${pad(d.getUTCDate())}`;
-  return /[dw]$/.test(interval) ? day : `${day} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+  return /[dwM]$/.test(interval) ? day : `${day} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}${interval === '1s' ? ':' + pad(d.getUTCSeconds()) : ''}`;
 }
-const item = (label, v, color, d) => v == null ? '' : `<span><span class="k">${label}</span> <span style="color:${color}">${fmt(v, d)}</span></span>`;
+const tfName = () => ({ '1s': '1s', '1m': '1', '5m': '5', '15m': '15', '1h': '60', '4h': '240', '1d': 'D', '1w': 'W', '1M': 'M' })[interval];
 function legend(i) {
   if (i == null) i = bars.length - 1;
-  const b = bars[i]; if (!b) { $('legend').innerHTML = $('vlegend').innerHTML = $('rlegend').innerHTML = ''; return; }
-  const d = decimals(b.close), c = b.close >= b.open ? 'var(--up)' : 'var(--down)', ch = (b.close - b.open) / b.open * 100;
+  const b = bars[i]; if (!b) return;
+  const d = decimals(b.close), col = b.close >= b.open ? 'var(--up)' : 'var(--down)', diff = b.close - b.open, ch = diff / b.open * 100;
+  $('lgT').textContent = `${symbol} ${market === 'F' ? 'Perpetual' : 'Spot'} · ${tfName()} · Binance`;
+  for (const [id, v] of [['lgO', b.open], ['lgH', b.high], ['lgL', b.low], ['lgC', b.close]]) { $(id).textContent = fmt(v, d); $(id).style.color = col; }
+  $('lgD').textContent = `${diff >= 0 ? '+' : ''}${fmt(diff, d)} (${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%)`; $('lgD').style.color = col;
   const g = k => ind[k] ? ind[k][i] : null;
-  $('legend').innerHTML =
-    `<div><span class="t">${symbol} · ${interval}</span><span class="k">${tlabel(b.time)}</span></div>` +
-    `<div>${item('시', b.open, c, d)}${item('고', b.high, c, d)}${item('저', b.low, c, d)}${item('종', b.close, c, d)}<span style="color:${c}">${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%</span></div>` +
-    `<div>${MA.map(([p, col]) => show[p] ? item('MA' + p, g(p), col, d) : '').join('')}${show.vwma ? item('VWMA100', g('vwma'), '#ff9800', d) : ''}${show.bb ? item('BB상', g('bu'), '#9e9e9e', d) + item('BB하', g('bl'), '#9e9e9e', d) : ''}</div>`;
-  $('vlegend').innerHTML = `<span class="k">거래량</span> <span style="color:${c}">${big(b.volume)}</span>` +
-    `<span class="k">(${big(b.quote)} USDT)</span>` + (g('vma') != null ? `<span><span class="k">MA20</span> <span style="color:#f7c548">${big(g('vma'))}</span></span>` : '');
-  const r = g('rsi'), rc = r == null ? 'var(--ink)' : r >= 70 ? 'var(--down)' : r <= 30 ? 'var(--up)' : '#b388ff';
-  $('rlegend').innerHTML = `<span class="k">RSI 14</span> <span style="color:${rc}">${r == null ? '-' : r.toFixed(2)}</span>` +
-    (r == null ? '' : `<span class="k">${r >= 70 ? '과매수' : r <= 30 ? '과매도' : ''}</span>`);
+  for (const k of ['7', '25', '50', '100', '200', 'vwma']) $('lv' + k).textContent = fmt(g(k), d);
+  $('lvbb').textContent = g('bu') == null ? '-' : `${fmt(g('bu'), d)} / ${fmt(g('bm'), d)} / ${fmt(g('bl'), d)}`;
+  const r = g('rsi');
+  $('lvrsi').textContent = r == null ? '-' : r.toFixed(2);
+  $('lvrsiT').textContent = r == null ? '' : r >= 70 ? '과매수' : r <= 30 ? '과매도' : '';
+  $('lvvol').textContent = big(b.volume); $('lvvol').style.color = col;
+  $('lvq').textContent = `${big(b.quote)} USDT`;
 }
 chart.subscribeCrosshairMove(p => {
-  if (!p || p.time == null || p.logical == null) { hovering = false; legend(); return; }
+  if (!p || p.time == null) { hovering = false; legend(); return; }
   const i = bars.findIndex(x => x.time === p.time);
   if (i < 0) { hovering = false; legend(); return; }
   hovering = true; legend(i);
 });
 
-// 즐겨찾기
+// ── 지표 패널
+$('panel').innerHTML = [...IND, ...PANES].map(d => `<label><input type="checkbox" data-k="${d.k}"><span class="sw" style="background:${d.color}"></span>${d.name}</label>`).join('');
+$('panel').addEventListener('change', e => { const k = e.target.dataset.k; if (k) toggle(k); });
+$('indBtn').onclick = e => { e.stopPropagation(); $('panel').classList.toggle('show'); };
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#panel,#indBtn')) $('panel').classList.remove('show'); });
+
+// ── 즐겨찾기
+const favKey = () => market + ':' + symbol;
 function saveFavs() { save('bc_favs', JSON.stringify(favs)); }
-function updateStar() { const on = favs.includes(symbol); $('star').textContent = on ? '★' : '☆'; $('star').classList.toggle('on', on); }
+function updateStar() { const on = favs.includes(favKey()); $('star').textContent = on ? '★' : '☆'; $('star').classList.toggle('on', on); }
 function renderFavs() {
   const box = $('favs');
   if (!favs.length) { box.innerHTML = '<span class="empty">☆ 버튼을 눌러 즐겨찾기를 추가하세요</span>'; return; }
-  box.innerHTML = favs.map(s => {
-    const t = favData[s], up = t && t.p >= 0;
-    const px = t ? `<span>${fmt(t.c, decimals(t.c))}</span><span style="color:${up ? 'var(--up)' : 'var(--down)'}">${up ? '+' : ''}${t.p.toFixed(2)}%</span>` : '<span class="k">…</span>';
-    return `<span class="fav${s === symbol ? ' on' : ''}"><button class="go" data-s="${s}"><span class="n">${s.replace(/USDT$/, '')}</span>${px}</button><button class="x" data-x="${s}" aria-label="${s} 즐겨찾기 삭제">×</button></span>`;
+  box.innerHTML = favs.map(f => {
+    const [m, s] = f.split(':'), t = favData[f], up = t && t.p >= 0;
+    const px = t ? `<span>${fmt(t.c, decimals(t.c))}</span><span style="color:${up ? 'var(--up)' : 'var(--down)'}">${up ? '+' : ''}${t.p.toFixed(2)}%</span>` : '<span style="color:var(--mute)">…</span>';
+    return `<span class="fav${f === favKey() ? ' on' : ''}"><button class="go" data-f="${f}"><span class="n">${s.replace(/USDT$/, '')}</span>${m === 'F' ? '<span class="m">선물</span>' : ''}${px}</button><button class="x" data-x="${f}" aria-label="${s} 즐겨찾기 삭제">×</button></span>`;
   }).join('');
 }
 $('favs').onclick = e => {
-  const x = e.target.closest('[data-x]'), go = e.target.closest('[data-s]');
-  if (x) { favs = favs.filter(s => s !== x.dataset.x); saveFavs(); renderFavs(); updateStar(); favStream(); }
-  else if (go) setSymbol(go.dataset.s);
+  const x = e.target.closest('[data-x]'), go = e.target.closest('[data-f]');
+  if (x) { favs = favs.filter(f => f !== x.dataset.x); saveFavs(); renderFavs(); updateStar(); favStream(); }
+  else if (go) { const [m, s] = go.dataset.f.split(':'); market = m; save('bc_mkt', m); setSymbol(s); }
 };
 $('star').onclick = () => {
-  favs = favs.includes(symbol) ? favs.filter(s => s !== symbol) : [...favs, symbol];
+  const k = favKey(); favs = favs.includes(k) ? favs.filter(f => f !== k) : [...favs, k];
   saveFavs(); updateStar(); renderFavs(); favStream();
 };
-let favGen = 0, favTimer = null;
+let favGen = 0, favTimer = null, favSockets = [];
 function favStream() {
-  const my = ++favGen; closeWs(favWs);
-  if (!favs.length) return;
-  api(`/api/v3/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(favs))}`).then(arr => {
-    if (my !== favGen) return;
-    arr.forEach(t => favData[t.symbol] = { c: +t.lastPrice, p: +t.priceChangePercent }); renderFavs();
-  }).catch(() => {});
-  const path = '/stream?streams=' + favs.map(s => s.toLowerCase() + '@ticker').join('/');
-  favWs = openWs(path, m => {
-    const t = m.data; if (!t || !t.s) return;
-    favData[t.s] = { c: +t.c, p: +t.P };
-    if (!favTimer) favTimer = setTimeout(() => { favTimer = null; renderFavs(); }, 1000);
-  }, () => my === favGen, s => favWs = s);
+  const my = ++favGen; favSockets.forEach(closeWs); favSockets = [];
+  for (const m of ['S', 'F']) {
+    const list = favs.filter(f => f.startsWith(m + ':')).map(f => f.slice(2));
+    if (!list.length) continue;
+    const q = m === 'S' ? `/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(list))}` : '/ticker/24hr';
+    api(m, q).then(arr => {
+      if (my !== favGen) return;
+      arr.forEach(t => { if (list.includes(t.symbol)) favData[m + ':' + t.symbol] = { c: +t.lastPrice, p: +t.priceChangePercent }; });
+      renderFavs();
+    }).catch(() => {});
+    const idx = favSockets.length;
+    favSockets.push(openWs(m, '/stream?streams=' + list.map(s => s.toLowerCase() + '@ticker').join('/'), msg => {
+      const t = msg.data; if (!t || !t.s) return;
+      favData[m + ':' + t.s] = { c: +t.c, p: +t.P };
+      if (!favTimer) favTimer = setTimeout(() => { favTimer = null; renderFavs(); }, 1000);
+    }, () => my === favGen, s => favSockets[idx] = s));
+  }
 }
 
-// 컨트롤
+// ── 컨트롤
 const pick = $('pick');
+function syncControls() {
+  document.querySelectorAll('#mkt button').forEach(b => b.classList.toggle('on', b.dataset.m === market));
+  const opts = [...new Set([...MARKETS[market].list, symbol])];
+  pick.innerHTML = opts.map(s => `<option>${s}</option>`).join(''); pick.value = symbol;
+  document.querySelectorAll('.tf').forEach(b => { b.hidden = market === 'F' && b.dataset.i === '1s'; b.classList.toggle('on', b.dataset.i === interval); });
+  updateStar(); renderFavs();
+}
 function setSymbol(s) {
   s = s.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!s) return;
-  if (!/(USDT|BTC|ETH|FDUSD|USDC|BNB|TRY|EUR)$/.test(s)) s += 'USDT';
-  symbol = s; save('bc_sym', s);
-  if (![...pick.options].some(o => o.value === s)) pick.add(new Option(s));
-  pick.value = s; start();
+  if (!/(USDT|USDC|FDUSD|BTC|ETH|BNB|TRY|EUR)$/.test(s)) s += 'USDT';
+  symbol = s; save('bc_sym', s); start();
 }
 pick.onchange = () => setSymbol(pick.value);
 $('custom').onkeydown = e => { if (e.key === 'Enter') { setSymbol(e.target.value); e.target.value = ''; e.target.blur(); } };
-document.querySelectorAll('.tf').forEach(b => {
-  b.classList.toggle('on', b.dataset.i === interval);
-  b.onclick = () => {
-    interval = b.dataset.i; save('bc_int', interval);
-    document.querySelectorAll('.tf').forEach(x => x.classList.toggle('on', x === b));
-    start();
-  };
-});
-document.querySelectorAll('.tog').forEach(b => {
-  const k = b.dataset.m; b.classList.toggle('on', !!show[k]);
-  b.onclick = () => { show[k] = !show[k]; b.classList.toggle('on', show[k]); save('bc_show3', JSON.stringify(show)); drawIndicators(); };
-});
+$('mkt').onclick = e => {
+  const b = e.target.closest('[data-m]'); if (!b || b.dataset.m === market) return;
+  market = b.dataset.m; save('bc_mkt', market);
+  if (market === 'F' && interval === '1s') { interval = '1m'; save('bc_int', interval); }
+  start();
+};
+document.querySelectorAll('.tf').forEach(b => b.onclick = () => { interval = b.dataset.i; save('bc_int', interval); start(); });
+if (market === 'F' && interval === '1s') interval = '1m';
 
-if (![...pick.options].some(o => o.value === symbol)) pick.add(new Option(symbol));
-pick.value = symbol;
+syncEyes();
 start();
 favStream();
 }
