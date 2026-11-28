@@ -20,6 +20,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .seg button.on{background:var(--line);color:var(--ink)}
 select,input{background:var(--bg2);border:1px solid var(--line);border-radius:6px;height:32px;padding:0 8px}
 input{width:104px;text-transform:uppercase}
+#symGo{height:32px;padding:0 10px;border-radius:6px;background:var(--bg2);border:1px solid var(--line)}
+#scanTop{height:32px;padding:0 12px;border-radius:6px;background:#f0b90b;color:#181a20;font-weight:700;white-space:nowrap}
 #star{width:32px;height:32px;font-size:18px;color:var(--mute)}
 #star.on{color:var(--star)}
 .price{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -85,6 +87,30 @@ input{width:104px;text-transform:uppercase}
 .mode{height:28px;padding:0 9px;border-radius:4px;color:var(--mute);font-size:12px}
 .mode.on{background:var(--line);color:var(--ink)}
 #reset{height:28px;padding:0 10px;border-radius:4px;color:var(--ink);background:var(--bg2);border:1px solid var(--line);font-size:12px;display:inline-flex;align-items:center;gap:5px}
+/* 다이버전스 검색 */
+.tool.hot{color:#f0b90b;font-weight:600}
+#scan{position:absolute;top:0;right:0;bottom:0;width:min(380px,100%);z-index:8;background:var(--bg2);border-left:1px solid var(--line);display:none;flex-direction:column;box-shadow:-8px 0 24px rgba(0,0,0,.4)}
+#scan.show{display:flex}
+.sh-head{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 4px 12px}
+.sh-head b{font-size:14px}
+#scanX{width:36px;height:36px;font-size:20px;color:var(--mute)}
+.sh-opts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 8px;padding:4px 12px}
+.sh-opts label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--mute)}
+.sh-opts select{width:100%;height:32px;font-size:12px}
+.sh-run{display:flex;align-items:center;gap:10px;padding:8px 12px}
+#scanGo{height:36px;padding:0 16px;border-radius:6px;background:#f0b90b;color:#181a20;font-weight:700}
+#scanGo.stop{background:var(--line);color:var(--ink)}
+#scanInfo{font-size:12px;color:var(--mute)}
+.prog{height:3px;background:var(--line);margin:0 12px}
+.prog i{display:block;height:100%;width:0;background:#f0b90b;transition:width .2s}
+#scanList{flex:1;overflow-y:auto;padding:6px 6px 12px}
+.res{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;width:100%;text-align:left;padding:8px;border-radius:6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.res:hover,.res.on{background:var(--line)}
+.res .n{font-weight:700;font-size:13px}
+.res .a{font-size:12px;text-align:right}
+.res .d{font-size:12px;color:var(--mute);grid-column:1/-1}
+.res .d b{font-weight:600}
+#scanList .empty{color:var(--mute);font-size:12px;padding:16px 8px;line-height:1.6}
 @media(max-width:600px){.price{font-size:17px}.stats{font-size:11px;gap:8px}input{width:84px}#status{right:66px}#toLive,#panel{right:66px}.lg{font-size:11px}#clock{display:none}}
 </style>
 </head>
@@ -95,8 +121,9 @@ input{width:104px;text-transform:uppercase}
       <div class="seg" id="mkt"><button data-m="F">선물</button><button data-m="S">현물</button></div>
       <button id="star" aria-label="즐겨찾기 추가/제거" title="즐겨찾기">☆</button>
       <select id="pick" aria-label="코인 선택"></select>
-      <input id="custom" placeholder="직접 입력" aria-label="심볼 직접 입력" autocomplete="off">
+      <form id="symForm" style="display:flex;gap:4px"><input id="custom" placeholder="코인 검색" aria-label="심볼 직접 입력" autocomplete="off" enterkeyhint="search"><button id="symGo" type="submit" aria-label="코인 검색">이동</button></form>
     </div>
+    <button id="scanTop">다이버전스 검색</button>
     <div><span class="price" id="px">-</span> <span class="chg" id="chg"></span></div>
     <div class="stats">
       <span>24h 고가<b id="hi">-</b></span><span>24h 저가<b id="lo">-</b></span>
@@ -111,6 +138,7 @@ input{width:104px;text-transform:uppercase}
     <button class="tf" data-i="1d">1D</button><button class="tf" data-i="1w">1W</button><button class="tf" data-i="1M">1M</button>
     <span class="sep"></span>
     <button class="tool" id="indBtn">ƒx 지표</button>
+    <button class="tool hot" id="scanBtn">⌕ 다이버전스 검색</button>
   </div>
   <div id="wrap">
     <div id="chart"></div>
@@ -122,6 +150,21 @@ input{width:104px;text-transform:uppercase}
     <div id="status"><i></i><span>연결 중</span></div>
     <button id="toLive" aria-label="최신 캔들로 이동" title="최신 캔들로 이동">»</button>
     <div id="panel"></div>
+    <div id="scan">
+      <div class="sh-head"><b>RSI 다이버전스 검색</b><button id="scanX" aria-label="닫기">×</button></div>
+      <div class="sh-opts">
+        <label>유형<select id="sType"><option value="bear">하락 (가격 고점↑ RSI 고점↓)</option><option value="bull">상승 (가격 저점↓ RSI 저점↑)</option></select></label>
+        <label>시간봉<select id="sTf"><option value="15m">15분</option><option value="1h">1시간</option><option value="4h" selected>4시간</option><option value="1d">1일</option></select></label>
+        <label>대상<select id="sTop"><option value="50">거래대금 상위 50</option><option value="100" selected>거래대금 상위 100</option><option value="200">거래대금 상위 200</option><option value="9999">전체</option></select></label>
+        <label><span id="sThL">첫 RSI 고점 이상</span><select id="sTh"><option value="60" selected>60</option><option value="65">65</option><option value="70">70</option><option value="75">75</option></select></label>
+        <label>두 번째 고점 위치<select id="sRecent"><option value="3">최근 3봉 이내</option><option value="5">최근 5봉 이내</option><option value="10" selected>최근 10봉 이내</option><option value="20">최근 20봉 이내</option></select></label>
+        <label>RSI 최소 차이<select id="sDiff"><option value="2">2 이상</option><option value="3" selected>3 이상</option><option value="5">5 이상</option><option value="8">8 이상</option></select></label>
+        <label>두 고점 간격<select id="sGap"><option value="5-30">5~30봉</option><option value="5-60" selected>5~60봉</option><option value="5-100">5~100봉</option></select></label>
+      </div>
+      <div class="sh-run"><button id="scanGo">검색 시작</button><span id="scanInfo"></span></div>
+      <div class="prog"><i id="scanBar"></i></div>
+      <div id="scanList"><div class="empty">위에서 시간봉과 조건을 고르고 <b>검색 시작</b>을 누르세요.<br>시장은 상단의 선물/현물 선택을 따라가요.</div></div>
+    </div>
     <div id="msg"></div>
   </div>
   <div class="foot">
@@ -154,7 +197,8 @@ const IND = [
   { k: '100', name: 'MA 100 close 0', color: '#f23645', p: 100 },
   { k: '200', name: 'MA 200 close 0', color: '#22ab94', p: 200 },
   { k: 'vwma', name: 'VWMA 100', color: '#ffffff', p: 100, w: 2 },
-  { k: 'bb', name: 'BB 20 2', color: '#9598a1', p: 20 }
+  { k: 'bb', name: 'BB 20 2', color: '#9598a1', p: 20 },
+  { k: 'div', name: 'RSI 다이버전스', color: '#f6465d' }
 ];
 const PANES = [{ k: 'rsi', name: 'RSI 14', color: '#f0a03c' }, { k: 'vol', name: 'Volume', color: '#2ebd85' }];
 
@@ -162,7 +206,7 @@ let market = load('bc_mkt', 'F'), symbol = load('bc_sym', 'BTCUSDT'), interval =
 if (!MARKETS[market]) market = 'F';
 let bars = [], ind = {}, ws = null, tickerWs = null, loadingMore = false, noMore = false, gen = 0;
 const restIdx = { S: 0, F: 0 };
-const show = Object.assign({ 7: false, 25: true, 50: true, 100: true, 200: true, vwma: true, bb: false, rsi: true, vol: true }, json('bc_show4', {}));
+const show = Object.assign({ 7: false, 25: true, 50: true, 100: true, 200: true, vwma: true, bb: false, div: true, rsi: true, vol: true }, json('bc_show4', {}));
 let favs = json('bc_favs', ['F:BTCUSDT', 'F:ETHUSDT', 'S:BTCUSDT']).map(f => f.includes(':') ? f : 'S:' + f);
 const favData = {};
 
@@ -179,7 +223,7 @@ const chart = LightweightCharts.createChart($('chart'), {
 const candle = chart.addCandlestickSeries({ upColor: '#2ebd85', downColor: '#f6465d', borderVisible: false, wickUpColor: '#2ebd85', wickDownColor: '#f6465d' });
 const line = (c, w = 1, extra = {}) => chart.addLineSeries({ color: c, lineWidth: w, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, ...extra });
 const S = {};
-IND.forEach(d => { if (d.k !== 'bb') S[d.k] = line(d.color, d.w || 1.5); });
+IND.forEach(d => { if (d.k !== 'bb' && d.k !== 'div') S[d.k] = line(d.color, d.w || 1.5); });
 S.bbU = line('#9598a1', 1, { lastValueVisible: false }); S.bbM = line('#9598a1', 1, { lastValueVisible: false, lineStyle: 2 }); S.bbL = line('#9598a1', 1, { lastValueVisible: false });
 S.rsi = chart.addLineSeries({ color: '#f0a03c', lineWidth: 1, priceScaleId: 'rsi', priceLineVisible: false, crosshairMarkerVisible: false,
   priceFormat: { type: 'price', precision: 2, minMove: 0.01 }, autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) });
@@ -259,6 +303,7 @@ function drawIndicators() {
   S.bbU.setData(show.bb ? series('bu') : []); S.bbM.setData(show.bb ? series('bm') : []); S.bbL.setData(show.bb ? series('bl') : []);
   S.rsi.setData(show.rsi ? series('rsi') : []);
   S.vol.setData(show.vol ? bars.map(volBar) : []);
+  updateDivs();
   layout();
   if (!hovering) legend();
 }
@@ -295,7 +340,7 @@ function status(live, t) { $('status').classList.toggle('live', live); $('status
 
 async function start() {
   const my = ++gen, alive = () => my === gen, m = market;
-  bars = []; noMore = false; msg('불러오는 중…'); status(false, '연결 중');
+  bars = []; noMore = false; divKey = ''; clearDivs(); msg('불러오는 중…'); status(false, '연결 중');
   closeWs(ws); closeWs(tickerWs);
   syncControls();
   try {
@@ -307,6 +352,7 @@ async function start() {
     candle.setData(bars);
     drawIndicators();
     resetView();
+    if (focus && focus.s === symbol && focus.m === m) focusDiv();
     msg('');
     ws = openWs(m, `/ws/${symbol.toLowerCase()}@kline_${interval}`, onKline, alive, s => { ws = s; status(false, '재연결 중'); }, 0, () => status(true, '실시간'));
     ticker(m, alive);
@@ -488,6 +534,168 @@ function favStream() {
   }
 }
 
+// ── RSI 다이버전스
+function calcRSI(b, n = 14) {
+  const out = new Array(b.length).fill(null); let ag = 0, al = 0;
+  for (let i = 1; i < b.length; i++) {
+    const d = b[i].close - b[i - 1].close, g = Math.max(d, 0), l = Math.max(-d, 0);
+    if (i <= n) { ag += g; al += l; if (i === n) { ag /= n; al /= n; } }
+    else { ag = (ag * (n - 1) + g) / n; al = (al * (n - 1) + l) / n; }
+    if (i >= n) out[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+  }
+  return out;
+}
+// 가격 피벗 두 개를 비교: 하락형 = 가격 고점↑ + RSI 고점↓, 상승형 = 가격 저점↓ + RSI 저점↑
+function detectDiv(b, r, o) {
+  const bear = o.type === 'bear', n = b.length, L = 5, R = 2;
+  const val = i => bear ? b[i].high : b[i].low;
+  const beyond = (a, c) => bear ? a > c : a < c;
+  const piv = [];
+  for (let i = L; i < n - R; i++) {
+    const v = val(i); let ok = true;
+    for (let j = i - L; j <= i + R && ok; j++) { if (j === i) continue; const w = val(j); if (j < i ? !beyond(v, w) : beyond(w, v)) ok = false; }
+    if (ok) piv.push(i);
+  }
+  const rAt = i => { let m = null; for (let j = Math.max(0, i - 2); j <= Math.min(n - 1, i + 2); j++) { const x = r[j]; if (x != null && (m == null || (bear ? x > m : x < m))) m = x; } return m; };
+  const out = [];
+  for (let a = 0; a < piv.length; a++) {
+    const i2 = piv[a], r2 = rAt(i2); if (r2 == null) continue; let best = null;
+    for (let c = a - 1; c >= 0; c--) {
+      const i1 = piv[c], gap = i2 - i1;
+      if (gap < o.minGap) continue; if (gap > o.maxGap) break;
+      const r1 = rAt(i1); if (r1 == null || !beyond(val(i2), val(i1))) continue;
+      if (bear ? !(r1 >= o.th && r1 - r2 >= o.diff) : !(r1 <= 100 - o.th && r2 - r1 >= o.diff)) continue;
+      let clean = true;
+      for (let k = i1 + 1; k < i2; k++) { const ln = val(i1) + (val(i2) - val(i1)) * (k - i1) / gap; if (beyond(val(k), ln)) { clean = false; break; } }
+      if (!clean) continue;
+      const d = Math.abs(r1 - r2); if (!best || d > best.d) best = { i1, i2, r1, r2, d };
+    }
+    if (best) out.push(best);
+  }
+  return out;
+}
+function scanOpts() {
+  const [minGap, maxGap] = $('sGap').value.split('-').map(Number);
+  return { type: $('sType').value, th: +$('sTh').value, diff: +$('sDiff').value, recent: +$('sRecent').value, top: +$('sTop').value, minGap, maxGap };
+}
+let divSeries = [], divKey = '', focus = null;
+function clearDivs() { divSeries.forEach(s => { try { chart.removeSeries(s) } catch (e) {} }); divSeries = []; try { candle.setMarkers([]) } catch (e) {} }
+function updateDivs(force) {
+  const o = scanOpts(), key = [bars.length, bars[0] && bars[0].time, show.div, show.rsi, JSON.stringify(o), focus && focus.t2].join('|');
+  if (!force && key === divKey) return; divKey = key;
+  clearDivs();
+  if (!bars.length) { $('lvdiv').textContent = ''; return; }
+  const rsi = ind.rsi || calcRSI(bars);
+  let list = show.div ? detectDiv(bars, rsi, o).slice(-15).map(x => ({ ...x, type: o.type })) : [];
+  // 검색 결과에서 들어온 경우 해당 다이버전스는 항상 표시
+  if (focus && focus.s === symbol && focus.m === market) {
+    const i1 = bars.findIndex(b => b.time === focus.t1), i2 = bars.findIndex(b => b.time === focus.t2);
+    if (i1 >= 0 && i2 > i1 && !list.some(x => x.i2 === i2)) list.push({ i1, i2, r1: rsi[i1], r2: rsi[i2], type: focus.type });
+  }
+  const marks = [];
+  for (const x of list) {
+    const bear = x.type === 'bear', col = bear ? '#f6465d' : '#2ebd85', v = i => bear ? bars[i].high : bars[i].low;
+    const opt = { color: col, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
+    const p = chart.addLineSeries(opt);
+    p.setData([{ time: bars[x.i1].time, value: v(x.i1) }, { time: bars[x.i2].time, value: v(x.i2) }]);
+    divSeries.push(p);
+    if (show.rsi && x.r1 != null && x.r2 != null) {
+      const q = chart.addLineSeries({ ...opt, priceScaleId: 'rsi', priceFormat: { type: 'price', precision: 2, minMove: 0.01 } });
+      q.setData([{ time: bars[x.i1].time, value: x.r1 }, { time: bars[x.i2].time, value: x.r2 }]);
+      divSeries.push(q);
+    }
+    marks.push({ time: bars[x.i2].time, position: bear ? 'aboveBar' : 'belowBar', color: col, shape: bear ? 'arrowDown' : 'arrowUp', text: bear ? '하락D' : '상승D' });
+  }
+  marks.sort((a, b) => a.time - b.time);
+  candle.setMarkers(marks);
+  $('lvdiv').textContent = show.div ? `${list.length}개 (${o.type === 'bear' ? '하락' : '상승'})` : '';
+}
+function focusDiv() {
+  const i1 = bars.findIndex(b => b.time === focus.t1);
+  if (i1 >= 0) chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, i1 - 40), to: bars.length + 8 });
+}
+
+// ── 다이버전스 검색 패널
+let scanGen = 0, results = [];
+const isOpen = () => $('scan').classList.contains('show');
+$('scanBtn').onclick = $('scanTop').onclick = () => { $('scan').classList.toggle('show'); $('panel').classList.remove('show'); scanLabel(); };
+$('scanX').onclick = () => $('scan').classList.remove('show');
+function scanLabel() {
+  const bear = $('sType').value === 'bear';
+  $('sThL').textContent = bear ? '첫 RSI 고점 이상' : '첫 RSI 저점 이하';
+  [...$('sTh').options].forEach(op => op.textContent = bear ? op.value : String(100 - op.value));
+  if (!scanGen || !results.length) $('scanInfo').textContent = `${market === 'F' ? '선물' : '현물'} · ${$('sTf').value} 기준`;
+}
+$('sTf').addEventListener('change', scanLabel);
+['sType', 'sTh', 'sDiff', 'sGap'].forEach(id => $(id).addEventListener('change', () => { scanLabel(); updateDivs(true); }));
+$('scanGo').onclick = () => { if ($('scanGo').classList.contains('stop')) { scanGen++; scanDone('중지됨'); } else runScan(); };
+function scanDone(t) { $('scanGo').classList.remove('stop'); $('scanGo').textContent = '검색 시작'; if (t) $('scanInfo').textContent = t; }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function runScan() {
+  const my = ++scanGen, o = scanOpts(), m = market, tf = $('sTf').value, bear = o.type === 'bear';
+  results = []; renderResults(m, tf);
+  $('scanGo').classList.add('stop'); $('scanGo').textContent = '중지'; $('scanBar').style.width = '0';
+  $('scanInfo').textContent = '종목 목록 불러오는 중…';
+  let list;
+  try {
+    const all = await api(m, '/ticker/24hr');
+    list = all.filter(t => /USDT$/.test(t.symbol) && +t.quoteVolume > 0 && Date.now() - t.closeTime < 6 * 3600e3 && !(m === 'S' && /(UP|DOWN|BULL|BEAR)USDT$/.test(t.symbol)))
+      .sort((a, b) => b.quoteVolume - a.quoteVolume).slice(0, o.top);
+  } catch (e) { scanDone('목록을 불러오지 못했어요'); $('scanList').innerHTML = `<div class="empty">바이낸스 ${m === 'F' ? '선물' : '현물'} 종목 목록을 받지 못했어요 (${e.message}).<br>${m === 'F' ? '상단에서 현물로 바꿔서 다시 시도해 보세요.' : '잠시 뒤 다시 시도해 주세요.'}</div>`; return; }
+  let done = 0, idx = 0, err = 0, lastErr = '';
+  const worker = async () => {
+    while (idx < list.length && my === scanGen) {
+      const t = list[idx++];
+      try {
+        const k = await api(m, `/klines?symbol=${t.symbol}&interval=${tf}&limit=300`);
+        const b = k.map(toBar), rsi = calcRSI(b), found = detectDiv(b, rsi, o).filter(x => b.length - 1 - x.i2 <= o.recent);
+        if (found.length && my === scanGen) {
+          const x = found[found.length - 1], v = i => bear ? b[i].high : b[i].low;
+          results.push({ s: t.symbol, m, tf, type: o.type, r1: x.r1, r2: x.r2, pct: (v(x.i2) / v(x.i1) - 1) * 100, ago: b.length - 1 - x.i2,
+            gap: x.i2 - x.i1, t1: b[x.i1].time, t2: b[x.i2].time, chg: +t.priceChangePercent, qv: +t.quoteVolume });
+          renderResults(m, tf);
+        }
+      } catch (e) { err++; lastErr = e.message; if (/429|418/.test(e.message)) { scanGen++; scanDone('요청 한도 초과, 1분 뒤 다시 시도해 주세요'); return; } }
+      done++;
+      if (my === scanGen) { $('scanBar').style.width = (done / list.length * 100) + '%'; $('scanInfo').textContent = `${done}/${list.length} 검사 · ${results.length}개 발견`; }
+      await sleep(60);
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  if (my !== scanGen) return;
+  scanDone(`${list.length}개 중 ${results.length}개 발견 (${m === 'F' ? '선물' : '현물'} · ${tf})${err ? ` · 실패 ${err}` : ''}`);
+  if (!results.length) $('scanList').innerHTML = err === list.length
+    ? `<div class="empty">바이낸스에서 데이터를 받지 못했어요 (${lastErr}).<br>인터넷 연결을 확인하거나 잠시 뒤 다시 시도해 주세요.</div>`
+    : `<div class="empty">지금 조건에 맞는 종목이 없어요.<br>· 두 번째 고점 위치를 <b>20봉 이내</b>로 늘리거나<br>· 첫 RSI 고점을 <b>60</b>, RSI 차이를 <b>2</b>로 낮추거나<br>· 대상을 <b>전체</b>로, 또는 시간봉을 바꿔 보세요.</div>`;
+}
+function renderResults(m, tf) {
+  const box = $('scanList');
+  if (!results.length) { box.innerHTML = '<div class="empty">아직 찾은 종목이 없어요.</div>'; return; }
+  results.sort((a, b) => a.ago - b.ago || Math.abs(b.r1 - b.r2) - Math.abs(a.r1 - a.r2));
+  box.innerHTML = results.map((x, i) => {
+    const bear = x.type === 'bear', c = bear ? 'var(--down)' : 'var(--up)', cc = x.chg >= 0 ? 'var(--up)' : 'var(--down)';
+    return `<button class="res${focus && focus.s === x.s && focus.t2 === x.t2 ? ' on' : ''}" data-r="${i}">
+      <span class="n">${x.s.replace(/USDT$/, '')}<span style="color:var(--mute);font-weight:400;font-size:11px"> USDT ${x.m === 'F' ? 'Perp' : 'Spot'}</span></span>
+      <span class="a" style="color:${cc}">24h ${x.chg >= 0 ? '+' : ''}${x.chg.toFixed(2)}%</span>
+      <span class="d">RSI <b style="color:${c}">${x.r1.toFixed(1)} → ${x.r2.toFixed(1)}</b> · 가격 ${bear ? '고점' : '저점'} <b style="color:var(--ink)">${x.pct >= 0 ? '+' : ''}${x.pct.toFixed(2)}%</b> · 간격 ${x.gap}봉 · ${x.ago === 2 ? '방금' : x.ago + '봉 전'} · 대금 ${big(x.qv)}</span>
+    </button>`;
+  }).join('');
+}
+$('scanList').onclick = e => {
+  const b = e.target.closest('[data-r]'); if (!b) return;
+  const x = results[+b.dataset.r];
+  focus = { s: x.s, m: x.m, t1: x.t1, t2: x.t2, type: x.type };
+  if (x.type !== $('sType').value) $('sType').value = x.type;
+  const sameMkt = market === x.m;
+  market = x.m; save('bc_mkt', market);
+  const sameTf = interval === x.tf;
+  if (!sameTf) { interval = x.tf; save('bc_int', interval); }
+  document.querySelectorAll('.res').forEach(r => r.classList.toggle('on', r === b));
+  if (window.innerWidth < 700) $('scan').classList.remove('show');
+  if (symbol === x.s && bars.length && sameMkt && sameTf) { updateDivs(true); focusDiv(); }
+  else setSymbol(x.s);
+};
+
 // ── 컨트롤
 const pick = $('pick');
 function syncControls() {
@@ -503,7 +711,7 @@ function setSymbol(s) {
   symbol = s; save('bc_sym', s); start();
 }
 pick.onchange = () => setSymbol(pick.value);
-$('custom').onkeydown = e => { if (e.key === 'Enter') { setSymbol(e.target.value); e.target.value = ''; e.target.blur(); } };
+$('symForm').onsubmit = e => { e.preventDefault(); const v = $('custom').value; if (!v.trim()) return; setSymbol(v); $('custom').value = ''; $('custom').blur(); };
 $('mkt').onclick = e => {
   const b = e.target.closest('[data-m]'); if (!b || b.dataset.m === market) return;
   market = b.dataset.m; save('bc_mkt', market);
