@@ -110,6 +110,18 @@ input{width:104px;text-transform:uppercase}
 .res .a{font-size:12px;text-align:right}
 .res .d{font-size:12px;color:var(--mute);grid-column:1/-1}
 .res .d b{font-weight:600}
+#btGo{height:36px;padding:0 14px;border-radius:6px;background:var(--line);color:var(--ink);font-weight:600}
+#btGo.stop{background:#f6465d;color:#fff}
+.bt{padding:6px 6px 10px;font-variant-numeric:tabular-nums}
+.bt h4{margin:4px 2px 6px;font-size:13px}
+.bt .sub{color:var(--mute);font-size:11px;margin:0 2px 8px;line-height:1.5}
+.bt table{width:100%;border-collapse:collapse;font-size:12px}
+.bt th{color:var(--mute);font-weight:500;text-align:right;padding:5px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+.bt td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+.bt th:first-child,.bt td:first-child{text-align:left}
+.bt .verdict{margin:10px 2px;padding:10px;border-radius:6px;background:var(--bg);font-size:12px;line-height:1.6}
+.bt .kv{display:flex;justify-content:space-between;font-size:12px;padding:4px 2px}
+.bt .kv span:first-child{color:var(--mute)}
 #scanList .empty{color:var(--mute);font-size:12px;padding:16px 8px;line-height:1.6}
 @media(max-width:600px){.price{font-size:17px}.stats{font-size:11px;gap:8px}input{width:84px}#status{right:66px}#toLive,#panel{right:66px}.lg{font-size:11px}#clock{display:none}}
 </style>
@@ -155,13 +167,13 @@ input{width:104px;text-transform:uppercase}
       <div class="sh-opts">
         <label>유형<select id="sType"><option value="bear">하락 (가격 고점↑ RSI 고점↓)</option><option value="bull">상승 (가격 저점↓ RSI 저점↑)</option></select></label>
         <label>시간봉<select id="sTf"><option value="15m">15분</option><option value="1h">1시간</option><option value="4h" selected>4시간</option><option value="1d">1일</option></select></label>
-        <label>대상<select id="sTop"><option value="50">거래대금 상위 50</option><option value="100" selected>거래대금 상위 100</option><option value="200">거래대금 상위 200</option><option value="9999">전체</option></select></label>
+        <label>대상<select id="sTop"><option value="50">거래대금 상위 50</option><option value="100" selected>거래대금 상위 100</option><option value="200">거래대금 상위 200</option><option value="9999">전체</option><option value="cur">지금 보는 코인만</option></select></label>
         <label><span id="sThL">첫 RSI 고점 이상</span><select id="sTh"><option value="60" selected>60</option><option value="65">65</option><option value="70">70</option><option value="75">75</option></select></label>
         <label>두 번째 고점 위치<select id="sRecent"><option value="3">최근 3봉 이내</option><option value="5">최근 5봉 이내</option><option value="10" selected>최근 10봉 이내</option><option value="20">최근 20봉 이내</option></select></label>
         <label>RSI 최소 차이<select id="sDiff"><option value="2">2 이상</option><option value="3" selected>3 이상</option><option value="5">5 이상</option><option value="8">8 이상</option></select></label>
         <label>두 고점 간격<select id="sGap"><option value="5-30">5~30봉</option><option value="5-60" selected>5~60봉</option><option value="5-100">5~100봉</option></select></label>
       </div>
-      <div class="sh-run"><button id="scanGo">검색 시작</button><span id="scanInfo"></span></div>
+      <div class="sh-run"><button id="scanGo">검색 시작</button><button id="btGo">백테스트</button><span id="scanInfo"></span></div>
       <div class="prog"><i id="scanBar"></i></div>
       <div id="scanList"><div class="empty">위에서 시간봉과 조건을 고르고 <b>검색 시작</b>을 누르세요.<br>시장은 상단의 선물/현물 선택을 따라가요.</div></div>
     </div>
@@ -576,7 +588,7 @@ function detectDiv(b, r, o) {
 }
 function scanOpts() {
   const [minGap, maxGap] = $('sGap').value.split('-').map(Number);
-  return { type: $('sType').value, th: +$('sTh').value, diff: +$('sDiff').value, recent: +$('sRecent').value, top: +$('sTop').value, minGap, maxGap };
+  return { type: $('sType').value, th: +$('sTh').value, diff: +$('sDiff').value, recent: +$('sRecent').value, top: $('sTop').value === 'cur' ? 'cur' : +$('sTop').value, minGap, maxGap };
 }
 let divSeries = [], divKey = '', focus = null;
 function clearDivs() { divSeries.forEach(s => { try { chart.removeSeries(s) } catch (e) {} }); divSeries = []; try { candle.setMarkers([]) } catch (e) {} }
@@ -628,8 +640,9 @@ function scanLabel() {
 }
 $('sTf').addEventListener('change', scanLabel);
 ['sType', 'sTh', 'sDiff', 'sGap'].forEach(id => $(id).addEventListener('change', () => { scanLabel(); updateDivs(true); }));
+$('btGo').onclick = () => { if ($('btGo').classList.contains('stop')) { scanGen++; scanDone('중지됨'); } else runBacktest(); };
 $('scanGo').onclick = () => { if ($('scanGo').classList.contains('stop')) { scanGen++; scanDone('중지됨'); } else runScan(); };
-function scanDone(t) { $('scanGo').classList.remove('stop'); $('scanGo').textContent = '검색 시작'; if (t) $('scanInfo').textContent = t; }
+function scanDone(t) { $('scanGo').classList.remove('stop'); $('scanGo').textContent = '검색 시작'; $('btGo').classList.remove('stop'); $('btGo').textContent = '백테스트'; $('scanGo').disabled = $('btGo').disabled = false; if (t) $('scanInfo').textContent = t; }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function runScan() {
   const my = ++scanGen, o = scanOpts(), m = market, tf = $('sTf').value, bear = o.type === 'bear';
@@ -638,9 +651,10 @@ async function runScan() {
   $('scanInfo').textContent = '종목 목록 불러오는 중…';
   let list;
   try {
+    if (o.top === 'cur') list = [{ symbol, priceChangePercent: 0, quoteVolume: 0 }]; else {
     const all = await api(m, '/ticker/24hr');
     list = all.filter(t => /USDT$/.test(t.symbol) && +t.quoteVolume > 0 && Date.now() - t.closeTime < 6 * 3600e3 && !(m === 'S' && /(UP|DOWN|BULL|BEAR)USDT$/.test(t.symbol)))
-      .sort((a, b) => b.quoteVolume - a.quoteVolume).slice(0, o.top);
+      .sort((a, b) => b.quoteVolume - a.quoteVolume).slice(0, o.top); }
   } catch (e) { scanDone('목록을 불러오지 못했어요'); $('scanList').innerHTML = `<div class="empty">바이낸스 ${m === 'F' ? '선물' : '현물'} 종목 목록을 받지 못했어요 (${e.message}).<br>${m === 'F' ? '상단에서 현물로 바꿔서 다시 시도해 보세요.' : '잠시 뒤 다시 시도해 주세요.'}</div>`; return; }
   let done = 0, idx = 0, err = 0, lastErr = '';
   const worker = async () => {
@@ -668,6 +682,100 @@ async function runScan() {
     ? `<div class="empty">바이낸스에서 데이터를 받지 못했어요 (${lastErr}).<br>인터넷 연결을 확인하거나 잠시 뒤 다시 시도해 주세요.</div>`
     : `<div class="empty">지금 조건에 맞는 종목이 없어요.<br>· 두 번째 고점 위치를 <b>20봉 이내</b>로 늘리거나<br>· 첫 RSI 고점을 <b>60</b>, RSI 차이를 <b>2</b>로 낮추거나<br>· 대상을 <b>전체</b>로, 또는 시간봉을 바꿔 보세요.</div>`;
 }
+// ── 백테스트: 과거 다이버전스 뒤 실제 가격 움직임
+const HZ = [5, 10, 20], FEE = 0.1;
+async function symbolList(m, o) {
+  if (o.top === 'cur') return [symbol];
+  const all = await api(m, '/ticker/24hr');
+  return all.filter(t => /USDT$/.test(t.symbol) && +t.quoteVolume > 0 && Date.now() - t.closeTime < 6 * 3600e3 && !(m === 'S' && /(UP|DOWN|BULL|BEAR)USDT$/.test(t.symbol)))
+    .sort((a, b) => b.quoteVolume - a.quoteVolume).slice(0, o.top).map(t => t.symbol);
+}
+async function runBacktest() {
+  const my = ++scanGen, o = scanOpts(), m = market, tf = $('sTf').value, bear = o.type === 'bear';
+  $('btGo').classList.add('stop'); $('btGo').textContent = '중지'; $('scanGo').disabled = true;
+  $('scanBar').style.width = '0'; $('scanInfo').textContent = '종목 목록 불러오는 중…';
+  $('scanList').innerHTML = '<div class="empty">과거 1000봉씩 받아서 계산하는 중이에요…</div>';
+  let list;
+  try { list = await symbolList(m, o); } catch (e) { scanDone('목록을 불러오지 못했어요 (' + e.message + ')'); return; }
+  const A = { sig: 0, h: {}, base: {}, mfe: [], mae: [], from: Infinity, to: 0 }, per = [];
+  HZ.forEach(h => { A.h[h] = []; A.base[h] = { n: 0, win: 0, sum: 0 }; });
+  let done = 0, idx = 0, err = 0, lastErr = '';
+  const ctx = { m, tf, bear, o, n: list.length };
+  const worker = async () => {
+    while (idx < list.length && my === scanGen) {
+      const sym = list[idx++];
+      try {
+        const k = await api(m, `/klines?symbol=${sym}&interval=${tf}&limit=1000`);
+        const b = k.map(toBar), n = b.length, rsi = calcRSI(b), last = n - 2; // 마지막 봉은 진행 중이라 제외
+        if (n > 60) { A.from = Math.min(A.from, b[0].time); A.to = Math.max(A.to, b[last].time); }
+        const dir = r => bear ? -r : r;
+        // 기준선: 아무 봉에서나 진입했을 때
+        for (let e = 30; e + 20 <= last; e++) for (const h of HZ) {
+          const a = dir((b[e + h].close / b[e].close - 1) * 100), B = A.base[h]; B.n++; B.sum += a; if (a > 0) B.win++;
+        }
+        // 다이버전스 신호: 두 번째 고점이 확정되는 봉(i2+2)의 종가에 진입
+        const sig = detectDiv(b, rsi, o); let cnt = 0, w10 = 0, s10 = 0;
+        for (const x of sig) {
+          const e = x.i2 + 2; if (e + 20 > last) continue;
+          const entry = b[e].close; cnt++; A.sig++;
+          for (const h of HZ) { const a = dir((b[e + h].close / entry - 1) * 100); A.h[h].push(a); if (h === 10) { s10 += a; if (a > 0) w10++; } }
+          let hi = -Infinity, lo = Infinity; for (let j = e + 1; j <= e + 20; j++) { hi = Math.max(hi, b[j].high); lo = Math.min(lo, b[j].low); }
+          A.mfe.push(bear ? (entry - lo) / entry * 100 : (hi - entry) / entry * 100);
+          A.mae.push(bear ? (hi - entry) / entry * 100 : (entry - lo) / entry * 100);
+        }
+        if (cnt) per.push({ s: sym, n: cnt, win: w10 / cnt * 100, avg: s10 / cnt });
+      } catch (e) { err++; lastErr = e.message; if (/429|418/.test(e.message)) { scanGen++; scanDone('요청 한도 초과, 1분 뒤 다시 시도해 주세요'); renderBacktest(A, per, ctx, true); return; } }
+      done++;
+      if (my === scanGen) {
+        $('scanBar').style.width = (done / list.length * 100) + '%';
+        $('scanInfo').textContent = `${done}/${list.length} 계산 · 신호 ${A.sig}개`;
+        if (done % 5 === 0 || done === list.length) renderBacktest(A, per, ctx);
+      }
+      await sleep(300);
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+  if (my !== scanGen) return;
+  renderBacktest(A, per, ctx);
+  scanDone(`${list.length}개 종목 · 신호 ${A.sig}개${err ? ` · 실패 ${err} (${lastErr})` : ''}`);
+}
+const median = a => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+const pc = (v, sign = true) => isNaN(v) ? '-' : `${sign && v > 0 ? '+' : ''}${v.toFixed(2)}%`;
+const cl = v => isNaN(v) ? '' : `style="color:${v > 0 ? 'var(--up)' : v < 0 ? 'var(--down)' : 'var(--ink)'}"`;
+function renderBacktest(A, per, c, partial) {
+  const side = c.bear ? '숏' : '롱', move = c.bear ? '하락' : '상승';
+  const day = t => { const d = new Date(t * 1000); return `${d.getUTCFullYear()}.${pad(d.getUTCMonth() + 1)}.${pad(d.getUTCDate())}`; };
+  if (!A.sig) { $('scanList').innerHTML = `<div class="empty">아직 신호가 없어요. 조건(첫 RSI 고점, 간격, RSI 차이)을 완화하거나 대상 종목을 늘려 보세요.</div>`; return; }
+  const rows = HZ.map(h => {
+    const a = A.h[h], n = a.length, win = a.filter(x => x > 0).length / n * 100, avg = a.reduce((s, x) => s + x, 0) / n, B = A.base[h];
+    const bw = B.win / B.n * 100, ba = B.sum / B.n;
+    return { h, win, avg, med: median(a), bw, ba };
+  });
+  const r10 = rows[1], edge = r10.win - r10.bw, small = A.sig < 30;
+  let verdict;
+  if (small) verdict = `신호가 ${A.sig}개뿐이라 통계로 믿기 어려워요. 대상을 늘리거나 조건을 완화해서 다시 돌려 보세요.`;
+  else if (edge >= 5 && r10.avg - FEE > r10.ba) verdict = `10봉 뒤 적중률이 아무 때나 진입한 경우보다 <b>${edge.toFixed(1)}%p 높아요</b>. 이 기간·조건에서는 의미 있는 신호였어요. 다만 수수료와 슬리피지, 아래 "버텨야 했던 역방향 움직임"도 함께 보세요.`;
+  else if (edge > 1) verdict = `아무 때나 진입한 경우보다 <b>${edge.toFixed(1)}%p 조금 나은 정도</b>예요. 단독 매매 신호로 쓰기엔 약하고, 다른 근거와 같이 보는 필터 정도로 보는 게 맞아요.`;
+  else verdict = `아무 때나 진입한 경우와 <b>차이가 거의 없거나 오히려 나빠요</b> (${edge >= 0 ? '+' : ''}${edge.toFixed(1)}%p). 이 기간·조건에서는 다이버전스가 ${move}을 예측하지 못했어요.`;
+  const top = [...per].sort((a, b) => b.n - a.n || b.win - a.win).slice(0, 40);
+  $('scanList').innerHTML = `<div class="bt">
+    <h4>${c.bear ? '하락' : '상승'} 다이버전스 백테스트${partial ? ' (중간 결과)' : ''}</h4>
+    <div class="sub">${c.m === 'F' ? '선물' : '현물'} · ${c.tf}봉 · ${c.n}개 종목 · ${isFinite(A.from) ? day(A.from) + ' ~ ' + day(A.to) : ''}<br>
+    신호 <b style="color:var(--ink)">${A.sig}개</b> · 두 번째 고점이 확정된 봉의 종가에 ${side} 진입했다고 가정</div>
+    <table><thead><tr><th>진입 후</th><th>적중률</th><th>평균</th><th>중앙값</th><th>기준 적중률</th><th>기준 평균</th></tr></thead><tbody>
+    ${rows.map(x => `<tr><td>${x.h}봉 뒤</td><td ${cl(x.win - x.bw)}>${x.win.toFixed(1)}%</td><td ${cl(x.avg)}>${pc(x.avg)}</td><td ${cl(x.med)}>${pc(x.med)}</td><td>${x.bw.toFixed(1)}%</td><td>${pc(x.ba)}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="sub" style="margin-top:6px">적중 = 그 시점 가격이 진입가보다 ${c.bear ? '낮음' : '높음'}. 평균·중앙값은 ${side} 기준 수익률(레버리지·수수료 미포함). 기준 = 같은 종목에서 아무 봉에나 ${side} 진입했을 때.</div>
+    <div class="verdict">${verdict}</div>
+    <div class="kv"><span>20봉 안 유리한 쪽 최대 움직임 (중앙값)</span><b style="color:var(--up)">${pc(median(A.mfe), false)}</b></div>
+    <div class="kv"><span>20봉 안 버텨야 했던 역방향 움직임 (중앙값)</span><b style="color:var(--down)">${pc(median(A.mae), false)}</b></div>
+    <div class="kv"><span>역방향으로 10% 넘게 간 신호 비율</span><b>${(A.mae.filter(x => x > 10).length / A.mae.length * 100).toFixed(1)}%</b></div>
+    <h4 style="margin-top:14px">종목별 (10봉 뒤 기준)</h4>
+    ${top.map(x => `<button class="res" data-bs="${x.s}"><span class="n">${x.s.replace(/USDT$/, '')}</span><span class="a">신호 ${x.n}개</span><span class="d">적중률 <b ${cl(x.win - 50)}>${x.win.toFixed(0)}%</b> · 평균 <b ${cl(x.avg)}>${pc(x.avg)}</b></span></button>`).join('')}
+  </div>`;
+  $('scanList').dataset.tf = c.tf; $('scanList').dataset.m = c.m;
+}
+
 function renderResults(m, tf) {
   const box = $('scanList');
   if (!results.length) { box.innerHTML = '<div class="empty">아직 찾은 종목이 없어요.</div>'; return; }
@@ -682,6 +790,14 @@ function renderResults(m, tf) {
   }).join('');
 }
 $('scanList').onclick = e => {
+  const bs = e.target.closest('[data-bs]');
+  if (bs) {
+    const L = $('scanList').dataset; focus = null;
+    if (!show.div) { show.div = true; save('bc_show4', JSON.stringify(show)); syncEyes(); }
+    market = L.m || market; save('bc_mkt', market); interval = L.tf || interval; save('bc_int', interval);
+    if (window.innerWidth < 700) $('scan').classList.remove('show');
+    setSymbol(bs.dataset.bs); return;
+  }
   const b = e.target.closest('[data-r]'); if (!b) return;
   const x = results[+b.dataset.r];
   focus = { s: x.s, m: x.m, t1: x.t1, t2: x.t2, type: x.type };
