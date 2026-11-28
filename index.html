@@ -386,8 +386,18 @@ function krw(v) {
   if (v >= 1e4) return `₩${Math.floor(v / 1e4).toLocaleString()}만`;
   return `₩${Math.round(v).toLocaleString()}`;
 }
+// 환율 우선순위: 직접 입력값 > fx.json(GitHub Actions가 2시간마다 네이버에서 저장) > 하나은행 > ExchangeRate-API
+function ghRaw() {
+  const h = location.hostname, p = location.pathname.split('/').filter(Boolean)[0];
+  return /\.github\.io$/.test(h) && p ? `https://raw.githubusercontent.com/${h.split('.')[0]}/${p}/main/fx.json` : null;
+}
 async function fetchFx() {
+  const man = +load('bc_fx_manual', '0');
+  if (man > 0) { FX = { rate: man, src: '직접 입력한 환율 (환율을 눌러 해제)', at: '' }; paintKrw(); return; }
+  const fromJson = async u => { const j = await (await fetch(u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' })).json(); return { rate: +j.rate, src: j.src || '네이버 금융', at: j.updated || '' }; };
   const tries = [
+    async () => fromJson('fx.json'),
+    async () => { const u = ghRaw(); if (!u) throw 0; return fromJson(u); },
     async () => { const j = await (await fetch('https://quotation-api-cdn.dunamu.com/v1/forex/recent?codes=FRX.KRWUSD')).json(); return { rate: +j[0].basePrice, src: '하나은행 고시 (네이버 환율과 같은 출처)', at: `${j[0].date} ${j[0].time}` }; },
     async () => { const j = await (await fetch('https://open.er-api.com/v6/latest/USD')).json(); return { rate: +j.rates.KRW, src: 'ExchangeRate-API (하루 1회 갱신, 대체 출처)', at: j.time_last_update_utc }; }
   ];
@@ -418,7 +428,15 @@ function paintKrw() {
   $('mc').parentElement.title = m && m.name ? `${m.name} · CoinGecko 유통 시가총액 × 환율` : 'CoinGecko 유통 시가총액 × 환율';
 }
 $('qv').onclick = () => { qvUsd = !qvUsd; save('bc_qvusd', qvUsd ? '1' : '0'); paintKrw(); };
-fetchFx(); setInterval(fetchFx, 60000);
+fetchFx(); setInterval(fetchFx, 600000);
+$('fxBox').style.cursor = 'pointer';
+$('fxBox').onclick = () => {
+  const cur = +load('bc_fx_manual', '0');
+  const v = prompt(cur ? `직접 입력한 환율 ${cur}원을 쓰는 중이에요.\n새 값을 입력하거나, 비워 두고 확인을 누르면 자동(네이버)으로 돌아가요.` : '환율을 직접 입력하세요 (예: 1336.5)\n비워 두면 자동(네이버 기준)으로 계속 받아와요.', cur || '');
+  if (v === null) return;
+  const n = parseFloat(String(v).replace(/,/g, ''));
+  save('bc_fx_manual', n > 500 && n < 3000 ? String(n) : '0'); fetchFx();
+};
 setInterval(() => { if (!document.hidden) fetchMcap(symbol).then(paintKrw); }, 300000);
 
 async function start() {
