@@ -154,8 +154,10 @@ input{width:104px;text-transform:uppercase}
     <button id="scanTop">다이버전스 검색</button>
     <div><span class="price" id="px">-</span> <span class="chg" id="chg"></span></div>
     <div class="stats">
-      <span>24h 고가<b id="hi">-</b></span><span>24h 저가<b id="lo">-</b></span>
-      <span>24h 거래량<b id="bv">-</b></span><span>거래대금(USDT)<b id="qv">-</b></span>
+      <span title="24시간 거래된 코인 수량 × 현재가 × 환율">24h 거래량<b id="bv">-</b></span>
+      <span title="누르면 원화 / USDT 전환">거래대금<b id="qv" style="cursor:pointer;text-decoration:underline dotted">-</b></span>
+      <span>시가총액<b id="mc">-</b></span>
+      <span id="fxBox" title="">환율<b id="fx">-</b></span>
     </div>
   </div>
   <div class="favs" id="favs"></div>
@@ -375,8 +377,53 @@ const closeWs = s => { if (s) { s.onclose = null; try { s.close() } catch (e) {}
 function msg(t) { $('msg').textContent = t || ''; $('msg').classList.toggle('show', !!t); }
 function status(live, t) { $('status').classList.toggle('live', live); $('status').lastChild.textContent = t; }
 
+// ── 원화 표시: 환율(하나은행 고시 = 네이버 환율 출처) / 시가총액(CoinGecko 유통량 기준)
+let FX = { rate: +load('bc_fx', '0') || 0, src: '', at: '' }, lastTick = null, qvUsd = load('bc_qvusd', '0') === '1', MC = {};
+function krw(v) {
+  if (v == null || !isFinite(v) || v <= 0) return '-';
+  if (v >= 1e12) { const jo = Math.floor(v / 1e12), eok = Math.floor((v % 1e12) / 1e8); return `₩${jo.toLocaleString()}조${eok ? ' ' + eok.toLocaleString() + '억' : ''}`; }
+  if (v >= 1e8) return `₩${Math.floor(v / 1e8).toLocaleString()}억`;
+  if (v >= 1e4) return `₩${Math.floor(v / 1e4).toLocaleString()}만`;
+  return `₩${Math.round(v).toLocaleString()}`;
+}
+async function fetchFx() {
+  const tries = [
+    async () => { const j = await (await fetch('https://quotation-api-cdn.dunamu.com/v1/forex/recent?codes=FRX.KRWUSD')).json(); return { rate: +j[0].basePrice, src: '하나은행 고시 (네이버 환율과 같은 출처)', at: `${j[0].date} ${j[0].time}` }; },
+    async () => { const j = await (await fetch('https://open.er-api.com/v6/latest/USD')).json(); return { rate: +j.rates.KRW, src: 'ExchangeRate-API (하루 1회 갱신, 대체 출처)', at: j.time_last_update_utc }; }
+  ];
+  for (const f of tries) { try { const x = await f(); if (x.rate > 500 && x.rate < 3000) { FX = x; save('bc_fx', String(x.rate)); paintKrw(); return; } } catch (e) {} }
+  if (!FX.rate) FX = { rate: 1450, src: '환율 조회 실패 · 임시값 1,450원', at: '' };
+  paintKrw();
+}
+async function fetchMcap(sym) {
+  const base = sym.replace(/USDT$/, ''), key = base.replace(/^(1000000|10000|1000|1M)(?=[A-Z])/, '');
+  const c = MC[key]; if (c && Date.now() - c.t < 300000) return c;
+  try {
+    const arr = await (await fetch(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&symbols=${key.toLowerCase()}`)).json();
+    const best = (Array.isArray(arr) ? arr : []).sort((a, b) => (b.market_cap || 0) - (a.market_cap || 0))[0];
+    MC[key] = { t: Date.now(), usd: best ? best.market_cap || 0 : 0, rank: best ? best.market_cap_rank : null, name: best ? best.name : '' };
+  } catch (e) { MC[key] = { t: Date.now() - 240000, usd: 0, err: true }; }
+  return MC[key];
+}
+function paintKrw() {
+  const R = FX.rate;
+  $('fx').textContent = R ? `${R.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}원` : '-';
+  $('fxBox').title = FX.src + (FX.at ? ` · ${FX.at}` : '');
+  if (lastTick && R) {
+    $('bv').textContent = krw(lastTick.v * lastTick.c * R);
+    $('qv').textContent = qvUsd ? `${big(lastTick.q)} USDT` : krw(lastTick.q * R);
+  }
+  const base = symbol.replace(/USDT$/, '').replace(/^(1000000|10000|1000|1M)(?=[A-Z])/, ''), m = MC[base];
+  $('mc').textContent = !m ? '…' : m.usd && R ? `${krw(m.usd * R)}${m.rank ? ` · #${m.rank}` : ''}` : m.err ? '조회 실패' : '정보 없음';
+  $('mc').parentElement.title = m && m.name ? `${m.name} · CoinGecko 유통 시가총액 × 환율` : 'CoinGecko 유통 시가총액 × 환율';
+}
+$('qv').onclick = () => { qvUsd = !qvUsd; save('bc_qvusd', qvUsd ? '1' : '0'); paintKrw(); };
+fetchFx(); setInterval(fetchFx, 60000);
+setInterval(() => { if (!document.hidden) fetchMcap(symbol).then(paintKrw); }, 300000);
+
 async function start() {
   const my = ++gen, alive = () => my === gen, m = market;
+  lastTick = null; $('bv').textContent = $('qv').textContent = '-'; $('mc').textContent = '…'; fetchMcap(symbol).then(paintKrw);
   bars = []; noMore = false; divKey = ''; clearDivs(); msg('불러오는 중…'); status(false, '연결 중');
   closeWs(ws); closeWs(tickerWs);
   syncControls();
@@ -391,7 +438,7 @@ async function start() {
     resetView();
     if (focus && focus.s === symbol && focus.m === m) focusDiv();
     msg('');
-    ws = openWs(m, `/ws/${symbol.toLowerCase()}@kline_${interval}`, onKline, alive, s => { ws = s; status(false, '재연결 중'); }, 0, () => status(true, '실시간'));
+    connectKline();
     ticker(m, alive);
   } catch (e) {
     if (!alive()) return;
@@ -399,12 +446,47 @@ async function start() {
     status(false, '오류');
   }
 }
+// ── 실시간 연결 유지: 끊김 감지(워치독) + 화면 복귀/네트워크 복구 시 재연결 + 주기적 REST 동기화로 빠진 봉 채우기
+const TF_SEC = { '1s': 1, '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '4h': 14400, '1d': 86400, '1w': 604800 };
+let lastMsgAt = 0, syncing = false;
+function connectKline() {
+  const my = gen, alive = () => my === gen;
+  closeWs(ws); lastMsgAt = Date.now();
+  ws = openWs(market, `/ws/${symbol.toLowerCase()}@kline_${interval}`, onKline, alive, s => { ws = s; status(false, '재연결 중'); }, 0, () => status(true, '실시간'));
+}
+async function resync(full) {
+  if (syncing || !bars.length) return; syncing = true; const my = gen;
+  try {
+    const data = await api(market, `/klines?symbol=${symbol}&interval=${interval}&limit=${full ? 300 : 5}`);
+    if (my !== gen) return;
+    // 시간 기준으로 합치기 (빠진 봉은 끼워 넣고, 같은 봉은 서버 값으로 교체)
+    const map = new Map(bars.map(x => [x.time, x])); let changed = false;
+    for (const nb of data.map(toBar)) { const old = map.get(nb.time); if (!old || old.close !== nb.close || old.volume !== nb.volume) { map.set(nb.time, nb); changed = true; } }
+    if (changed) { bars = [...map.values()].sort((x, y) => x.time - y.time); candle.setData(bars); drawIndicators(); }
+  } catch (e) {} finally { syncing = false; }
+}
+setInterval(() => {
+  if (!bars.length || document.hidden) return;
+  const stale = Date.now() - lastMsgAt;
+  if (stale > 20000) { status(false, '재연결 중'); connectKline(); resync(true); }
+  else if (stale > 8000) status(false, `${Math.round(stale / 1000)}초 동안 업데이트 없음`);
+}, 4000);
+setInterval(() => { if (!document.hidden) resync(false); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && bars.length) { connectKline(); resync(true); } });
+window.addEventListener('online', () => { if (bars.length) { connectKline(); resync(true); } });
+window.addEventListener('focus', () => { if (bars.length && Date.now() - lastMsgAt > 8000) { connectKline(); resync(true); } });
+
 function onKline(d) {
   const k = d.k; if (!k) return;
+  lastMsgAt = Date.now();
+  if (!$('status').classList.contains('live')) status(true, '실시간');
   const b = { time: Math.floor(k.t / 1000) + KST, open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v, quote: +k.q };
   const last = bars[bars.length - 1];
   if (last && last.time === b.time) bars[bars.length - 1] = b;
-  else if (!last || b.time > last.time) bars.push(b);
+  else if (!last || b.time > last.time) {
+    if (last && TF_SEC[interval] && b.time - last.time > TF_SEC[interval]) { bars.push(b); candle.update(b); resync(true); return; } // 중간에 빠진 봉이 있으면 채움
+    bars.push(b);
+  }
   else return;
   candle.update(b);
   if (show.vol) S.vol.update(volBar(b));
@@ -416,8 +498,7 @@ function ticker(m, alive) {
     const c = +(t.c ?? t.lastPrice), p = +(t.P ?? t.priceChangePercent), d = decimals(c), col = p >= 0 ? 'var(--up)' : 'var(--down)';
     $('px').textContent = fmt(c, d); $('px').style.color = col;
     $('chg').textContent = (p >= 0 ? '+' : '') + p.toFixed(2) + '%'; $('chg').style.color = col;
-    $('hi').textContent = fmt(+(t.h ?? t.highPrice), d); $('lo').textContent = fmt(+(t.l ?? t.lowPrice), d);
-    $('bv').textContent = big(+(t.v ?? t.volume)); $('qv').textContent = big(+(t.q ?? t.quoteVolume));
+    lastTick = { c, v: +(t.v ?? t.volume), q: +(t.q ?? t.quoteVolume) }; paintKrw();
   };
   api(m, `/ticker/24hr?symbol=${symbol}`).then(t => { if (alive()) paint(t); }).catch(() => {});
   tickerWs = openWs(m, `/ws/${symbol.toLowerCase()}@ticker`, paint, alive, s => tickerWs = s);
@@ -622,11 +703,15 @@ let divSeries = [], divKey = '', focus = null;
 function clearDivs() { divSeries.forEach(s => { try { chart.removeSeries(s) } catch (e) {} }); divSeries = []; try { candle.setMarkers([]) } catch (e) {} }
 function updateDivs(force) {
   const o = scanOpts(), key = [bars.length, bars[0] && bars[0].time, show.div, show.rsi, JSON.stringify(o), focus && focus.t2].join('|');
-  if (!force && key === divKey) return; divKey = key;
+  if (!force && key === divKey) { updateLive(); return; }
+  divKey = key;
   clearDivs();
-  if (!bars.length) { $('lvdiv').textContent = ''; return; }
+  if (!bars.length) { $('lvdiv').textContent = ''; baseMarks = []; baseText = ''; updateLive(); return; }
   const rsi = ind.rsi || calcRSI(bars);
-  let list = show.div ? divTypes(o).flatMap(tp => detectDiv(bars, rsi, { ...o, type: tp }).slice(-15).map(x => ({ ...x, type: tp }))) : [];
+  // 확정 다이버전스는 마감된 봉만으로 계산 (진행 중인 봉은 아래 실시간 레이어가 담당)
+  const cb = bars.slice(0, -1), cr = rsi.slice(0, -1);
+  let list = show.div ? divTypes(o).flatMap(tp => detectDiv(cb, cr, { ...o, type: tp }).slice(-15).map(x => ({ ...x, type: tp }))) : [];
+  confI2 = new Set(list.map(x => x.type + x.i2));
   // 검색 결과에서 들어온 경우 해당 다이버전스는 항상 표시
   const vwMark = focus && focus.type === 'vw' && focus.s === symbol && focus.m === market ? focus.t2 : null;
   if (focus && focus.type !== 'vw' && focus.s === symbol && focus.m === market) {
@@ -666,10 +751,71 @@ function updateDivs(force) {
       sigInfo = ` · ${MODES[md].name} ${cnt}회${nowRes ? ' · 지금 충족 ✔' : ''}`;
     }
   }
-  marks.sort((a, b) => a.time - b.time);
-  candle.setMarkers(marks);
+  baseMarks = marks;
   const nb = list.filter(x => x.type === 'bear').length, nu = list.length - nb;
-  $('lvdiv').textContent = show.div ? `RSI ${o.type === 'both' ? `하락D ${nb}개 · 상승D ${nu}개` : o.type === 'bear' ? `하락D ${nb}개` : `상승D ${nu}개`}${sigInfo}` : '';
+  baseText = show.div ? `RSI ${o.type === 'both' ? `하락D ${nb}개 · 상승D ${nu}개` : o.type === 'bear' ? `하락D ${nb}개` : `상승D ${nu}개`}${sigInfo}` : '';
+  updateLive();
+}
+
+// ── 실시간 다이버전스: 진행 중인 봉(또는 최근 2봉)이 고점/저점이면 지금 RSI로 바로 판정해서 점선 + "D?"로 표시
+let baseMarks = [], baseText = '', confI2 = new Set(), LV = null;
+function liveSeries() {
+  if (LV) return LV;
+  const mk = (col, scale) => chart.addLineSeries({ color: col, lineWidth: 2, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
+    ...(scale ? { priceScaleId: 'rsi', priceFormat: { type: 'price', precision: 2, minMove: 0.01 } } : {}) });
+  LV = { bear: { p: mk('#f6465d'), q: mk('#f6465d', 1) }, bull: { p: mk('#2ebd85'), q: mk('#2ebd85', 1) } };
+  return LV;
+}
+function detectLive(b, r, o, tp) {
+  const bear = tp === 'bear', n = b.length, L = 5, R = 2;
+  const val = i => bear ? b[i].high : b[i].low, beyond = (a, c) => bear ? a > c : a < c;
+  // 첫 번째 고점 후보: 마감된 봉 기준으로 확정된 피벗
+  const piv = [];
+  for (let i = L; i < n - 1 - R; i++) {
+    const v = val(i); let ok = true;
+    for (let j = i - L; j <= i + R && ok; j++) { if (j === i) continue; const w = val(j); if (j < i ? !beyond(v, w) : beyond(w, v)) ok = false; }
+    if (ok) piv.push(i);
+  }
+  const rAt = (i, hi) => { let m = null; for (let j = Math.max(0, i - 2); j <= Math.min(hi, i + 2); j++) { const x = r[j]; if (x != null && (m == null || (bear ? x > m : x < m))) m = x; } return m; };
+  for (let i2 = n - 1; i2 >= Math.max(L, n - 3); i2--) {
+    if (confI2.has(tp + i2)) return null;
+    const v = val(i2); let ok = true;
+    for (let j = i2 - L; j < i2 && ok; j++) if (!beyond(v, val(j))) ok = false;
+    for (let j = i2 + 1; j < n && ok; j++) if (beyond(val(j), v)) ok = false;
+    if (!ok) continue;
+    const r2 = rAt(i2, n - 1); if (r2 == null) return null;
+    let best = null;
+    for (let c = piv.length - 1; c >= 0; c--) {
+      const i1 = piv[c], gap = i2 - i1;
+      if (gap < o.minGap) continue; if (gap > o.maxGap) break;
+      const r1 = rAt(i1, n - 1); if (r1 == null || !beyond(v, val(i1))) continue;
+      if (bear ? !(r1 >= o.th && r1 - r2 >= o.diff) : !(r1 <= 100 - o.th && r2 - r1 >= o.diff)) continue;
+      let clean = true;
+      for (let k = i1 + 1; k < i2; k++) { const ln = val(i1) + (v - val(i1)) * (k - i1) / gap; if (beyond(val(k), ln)) { clean = false; break; } }
+      if (!clean) continue;
+      const d = Math.abs(r1 - r2); if (!best || d > best.d) best = { i1, i2, r1, r2, d };
+    }
+    return best;
+  }
+  return null;
+}
+function updateLive() {
+  const S2 = liveSeries(), o = scanOpts(), live = [];
+  for (const tp of ['bear', 'bull']) {
+    const x = show.div && bars.length > 20 && divTypes(o).includes(tp) && ind.rsi ? detectLive(bars, ind.rsi, o, tp) : null;
+    const v = i => tp === 'bear' ? bars[i].high : bars[i].low;
+    if (x) {
+      S2[tp].p.setData([{ time: bars[x.i1].time, value: v(x.i1) }, { time: bars[x.i2].time, value: v(x.i2) }]);
+      S2[tp].q.setData(show.rsi ? [{ time: bars[x.i1].time, value: x.r1 }, { time: bars[x.i2].time, value: x.r2 }] : []);
+      live.push({ tp, x });
+    } else { S2[tp].p.setData([]); S2[tp].q.setData([]); }
+  }
+  const marks = [...baseMarks, ...live.map(({ tp, x }) => ({ time: bars[x.i2].time, position: tp === 'bear' ? 'aboveBar' : 'belowBar', color: tp === 'bear' ? '#f6465d' : '#2ebd85', shape: tp === 'bear' ? 'arrowDown' : 'arrowUp', text: tp === 'bear' ? '하락D?' : '상승D?' }))];
+  marks.sort((a, b) => a.time - b.time);
+  try { candle.setMarkers(marks); } catch (e) {}
+  const liveTxt = live.map(({ tp, x }) => `⚡ 실시간 ${tp === 'bear' ? '하락' : '상승'}D? (RSI ${x.r1.toFixed(1)}→${x.r2.toFixed(1)}, 확정 대기)`).join(' · ');
+  $('lvdiv').textContent = show.div ? [baseText, liveTxt].filter(Boolean).join(' · ') : '';
+  $('lvdiv').style.fontWeight = live.length ? '700' : '';
 }
 function focusDiv() {
   const i1 = bars.findIndex(b => b.time === (focus.type === 'vw' ? focus.t2 : focus.t1));
