@@ -97,6 +97,7 @@ input{width:104px;text-transform:uppercase}
 .sh-opts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 8px;padding:4px 12px}
 .sh-opts label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--mute)}
 .sh-opts select{width:100%;height:32px;font-size:12px}
+#scan[data-mode=div] .o-vw,#scan[data-mode=vw] .o-div{display:none}
 .sh-run{display:flex;align-items:center;gap:10px;padding:8px 12px}
 #scanGo{height:36px;padding:0 16px;border-radius:6px;background:#f0b90b;color:#181a20;font-weight:700}
 #scanGo.stop{background:var(--line);color:var(--ink)}
@@ -162,16 +163,20 @@ input{width:104px;text-transform:uppercase}
     <div id="status"><i></i><span>연결 중</span></div>
     <button id="toLive" aria-label="최신 캔들로 이동" title="최신 캔들로 이동">»</button>
     <div id="panel"></div>
-    <div id="scan">
-      <div class="sh-head"><b>RSI 다이버전스 검색</b><button id="scanX" aria-label="닫기">×</button></div>
+    <div id="scan" data-mode="div">
+      <div class="sh-head"><b id="scanTitle">RSI 다이버전스 검색</b><button id="scanX" aria-label="닫기">×</button></div>
       <div class="sh-opts">
-        <label>유형<select id="sType"><option value="bear">하락 (가격 고점↑ RSI 고점↓)</option><option value="bull">상승 (가격 저점↓ RSI 저점↑)</option></select></label>
+        <label>검색 종류<select id="sMode"><option value="div">RSI 다이버전스</option><option value="vw">VWMA100 터치</option></select></label>
+        <label class="o-div">유형<select id="sType"><option value="bear">하락 (가격 고점↑ RSI 고점↓)</option><option value="bull">상승 (가격 저점↓ RSI 저점↑)</option></select></label>
         <label>시간봉<select id="sTf"><option value="15m">15분</option><option value="1h">1시간</option><option value="4h" selected>4시간</option><option value="1d">1일</option></select></label>
         <label>대상<select id="sTop"><option value="50">거래대금 상위 50</option><option value="100" selected>거래대금 상위 100</option><option value="200">거래대금 상위 200</option><option value="9999">전체</option><option value="cur">지금 보는 코인만</option></select></label>
-        <label><span id="sThL">첫 RSI 고점 이상</span><select id="sTh"><option value="60" selected>60</option><option value="65">65</option><option value="70">70</option><option value="75">75</option></select></label>
-        <label>두 번째 고점 위치<select id="sRecent"><option value="3">최근 3봉 이내</option><option value="5">최근 5봉 이내</option><option value="10" selected>최근 10봉 이내</option><option value="20">최근 20봉 이내</option></select></label>
-        <label>RSI 최소 차이<select id="sDiff"><option value="2">2 이상</option><option value="3" selected>3 이상</option><option value="5">5 이상</option><option value="8">8 이상</option></select></label>
-        <label>두 고점 간격<select id="sGap"><option value="5-30">5~30봉</option><option value="5-60" selected>5~60봉</option><option value="5-100">5~100봉</option></select></label>
+        <label class="o-div"><span id="sThL">첫 RSI 고점 이상</span><select id="sTh"><option value="60" selected>60</option><option value="65">65</option><option value="70">70</option><option value="75">75</option></select></label>
+        <label class="o-div">두 번째 고점 위치<select id="sRecent"><option value="3">최근 3봉 이내</option><option value="5">최근 5봉 이내</option><option value="10" selected>최근 10봉 이내</option><option value="20">최근 20봉 이내</option></select></label>
+        <label class="o-div">RSI 최소 차이<select id="sDiff"><option value="2">2 이상</option><option value="3" selected>3 이상</option><option value="5">5 이상</option><option value="8">8 이상</option></select></label>
+        <label class="o-div">두 고점 간격<select id="sGap"><option value="5-30">5~30봉</option><option value="5-60" selected>5~60봉</option><option value="5-100">5~100봉</option></select></label>
+        <label class="o-vw">VWMA100 이격<select id="vBand"><option value="0.5">±0.5% 이내</option><option value="1" selected>±1% 이내</option><option value="2">±2% 이내</option><option value="3">±3% 이내</option></select></label>
+        <label class="o-vw">MA200 여유 (MA200이 현재가보다 위)<select id="vGap"><option value="0">상관없음</option><option value="10">10% 이상</option><option value="20" selected>20% 이상</option><option value="30">30% 이상</option></select></label>
+        <label class="o-vw">접근 방향 (5봉 전 위치)<select id="vDir"><option value="all">전체</option><option value="up">아래→위 (저항 테스트)</option><option value="down">위→아래 (지지 테스트)</option></select></label>
       </div>
       <div class="sh-run"><button id="scanGo">검색 시작</button><button id="btGo">백테스트</button><span id="scanInfo"></span></div>
       <div class="prog"><i id="scanBar"></i></div>
@@ -600,7 +605,8 @@ function updateDivs(force) {
   const rsi = ind.rsi || calcRSI(bars);
   let list = show.div ? detectDiv(bars, rsi, o).slice(-15).map(x => ({ ...x, type: o.type })) : [];
   // 검색 결과에서 들어온 경우 해당 다이버전스는 항상 표시
-  if (focus && focus.s === symbol && focus.m === market) {
+  const vwMark = focus && focus.type === 'vw' && focus.s === symbol && focus.m === market ? focus.t2 : null;
+  if (focus && focus.type !== 'vw' && focus.s === symbol && focus.m === market) {
     const i1 = bars.findIndex(b => b.time === focus.t1), i2 = bars.findIndex(b => b.time === focus.t2);
     if (i1 >= 0 && i2 > i1 && !list.some(x => x.i2 === i2)) list.push({ i1, i2, r1: rsi[i1], r2: rsi[i2], type: focus.type });
   }
@@ -618,14 +624,41 @@ function updateDivs(force) {
     }
     marks.push({ time: bars[x.i2].time, position: bear ? 'aboveBar' : 'belowBar', color: col, shape: bear ? 'arrowDown' : 'arrowUp', text: bear ? '하락D' : '상승D' });
   }
+  if (vwMark != null && bars.some(b => b.time === vwMark)) marks.push({ time: vwMark, position: 'belowBar', color: '#ffffff', shape: 'arrowUp', text: 'VWMA 터치' });
   marks.sort((a, b) => a.time - b.time);
   candle.setMarkers(marks);
   $('lvdiv').textContent = show.div ? `${list.length}개 (${o.type === 'bear' ? '하락' : '상승'})` : '';
 }
 function focusDiv() {
-  const i1 = bars.findIndex(b => b.time === focus.t1);
+  const i1 = bars.findIndex(b => b.time === (focus.type === 'vw' ? focus.t2 : focus.t1));
   if (i1 >= 0) chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, i1 - 40), to: bars.length + 8 });
 }
+
+// ── VWMA100 터치 (Python vwma100.py 로직)
+const mode = () => $('sMode').value;
+function vwOpts() { return { band: +$('vBand').value / 100, gap: 1 + +$('vGap').value / 100, dir: $('vDir').value }; }
+function vwArrays(b) {
+  const n = b.length, vw = new Array(n).fill(null), ma = new Array(n).fill(null);
+  let pv = 0, v = 0, s = 0;
+  for (let i = 0; i < n; i++) {
+    pv += b[i].close * b[i].volume; v += b[i].volume; s += b[i].close;
+    if (i >= 100) { pv -= b[i - 100].close * b[i - 100].volume; v -= b[i - 100].volume; }
+    if (i >= 200) s -= b[i - 200].close;
+    if (i >= 99 && v > 0) vw[i] = pv / v;
+    if (i >= 199) ma[i] = s / 200;
+  }
+  return { vw, ma };
+}
+// i번째(마감된) 봉에서 조건 판정. 접근 방향 = 5봉 전 종가가 VWMA 아래였으면 up
+function vwCheck(b, A, i, o) {
+  const vw = A.vw[i], ma = A.ma[i]; if (vw == null || ma == null || i < 5 || A.vw[i - 5] == null) return null;
+  const c = b[i].close, ratio = c / vw, gap = ma / c;
+  if (Math.abs(ratio - 1) > o.band || gap < o.gap) return null;
+  const dir = b[i - 5].close / A.vw[i - 5] < 1 ? 'up' : 'down';
+  if (o.dir !== 'all' && o.dir !== dir) return null;
+  return { ratio, gap, dir, slope: i >= 10 && A.vw[i - 10] ? (vw / A.vw[i - 10] - 1) * 100 : null };
+}
+const ret30 = b => b.length > 31 ? (b[b.length - 1].close / b[b.length - 31].close - 1) * 100 : null;
 
 // ── 다이버전스 검색 패널
 let scanGen = 0, results = [];
@@ -633,12 +666,15 @@ const isOpen = () => $('scan').classList.contains('show');
 $('scanBtn').onclick = $('scanTop').onclick = () => { $('scan').classList.toggle('show'); $('panel').classList.remove('show'); scanLabel(); };
 $('scanX').onclick = () => $('scan').classList.remove('show');
 function scanLabel() {
+  const md = mode(); $('scan').dataset.mode = md;
+  $('scanTitle').textContent = md === 'vw' ? 'VWMA100 터치 검색' : 'RSI 다이버전스 검색';
   const bear = $('sType').value === 'bear';
   $('sThL').textContent = bear ? '첫 RSI 고점 이상' : '첫 RSI 저점 이하';
   [...$('sTh').options].forEach(op => op.textContent = bear ? op.value : String(100 - op.value));
   if (!scanGen || !results.length) $('scanInfo').textContent = `${market === 'F' ? '선물' : '현물'} · ${$('sTf').value} 기준`;
 }
 $('sTf').addEventListener('change', scanLabel);
+$('sMode').addEventListener('change', () => { if (mode() === 'vw' && $('sTf').value === '4h') $('sTf').value = '1d'; results = []; $('scanList').innerHTML = '<div class="empty">조건을 고르고 <b>검색 시작</b> 또는 <b>백테스트</b>를 누르세요.</div>'; scanLabel(); });
 ['sType', 'sTh', 'sDiff', 'sGap'].forEach(id => $(id).addEventListener('change', () => { scanLabel(); updateDivs(true); }));
 $('btGo').onclick = () => { if ($('btGo').classList.contains('stop')) { scanGen++; scanDone('중지됨'); } else runBacktest(); };
 $('scanGo').onclick = () => { if ($('scanGo').classList.contains('stop')) { scanGen++; scanDone('중지됨'); } else runScan(); };
@@ -657,11 +693,25 @@ async function runScan() {
       .sort((a, b) => b.quoteVolume - a.quoteVolume).slice(0, o.top); }
   } catch (e) { scanDone('목록을 불러오지 못했어요'); $('scanList').innerHTML = `<div class="empty">바이낸스 ${m === 'F' ? '선물' : '현물'} 종목 목록을 받지 못했어요 (${e.message}).<br>${m === 'F' ? '상단에서 현물로 바꿔서 다시 시도해 보세요.' : '잠시 뒤 다시 시도해 주세요.'}</div>`; return; }
   let done = 0, idx = 0, err = 0, lastErr = '';
+  const md = mode(), vo = vwOpts();
+  let btcRet = null;
+  if (md === 'vw') { try { btcRet = ret30((await api(m, `/klines?symbol=BTCUSDT&interval=${tf}&limit=300`)).map(toBar).slice(0, -1)); } catch (e) {} }
   const worker = async () => {
     while (idx < list.length && my === scanGen) {
       const t = list[idx++];
       try {
         const k = await api(m, `/klines?symbol=${t.symbol}&interval=${tf}&limit=300`);
+        if (md === 'vw') {
+          const b = k.map(toBar).slice(0, -1), A = vwArrays(b), L = b.length - 1, x = L >= 0 ? vwCheck(b, A, L, vo) : null;
+          if (x && my === scanGen) {
+            const rr = ret30(b);
+            results.push({ kind: 'vw', s: t.symbol, m, tf, ...x, rs: rr == null || btcRet == null ? null : rr - btcRet, price: b[L].close, t2: b[L].time, chg: +t.priceChangePercent, qv: +t.quoteVolume });
+            renderResults(m, tf);
+          }
+          done++;
+          if (my === scanGen) { $('scanBar').style.width = (done / list.length * 100) + '%'; $('scanInfo').textContent = `${done}/${list.length} 검사 · ${results.length}개 발견`; }
+          await sleep(60); continue;
+        }
         const b = k.map(toBar), rsi = calcRSI(b), found = detectDiv(b, rsi, o).filter(x => b.length - 1 - x.i2 <= o.recent);
         if (found.length && my === scanGen) {
           const x = found[found.length - 1], v = i => bear ? b[i].high : b[i].low;
@@ -680,6 +730,7 @@ async function runScan() {
   scanDone(`${list.length}개 중 ${results.length}개 발견 (${m === 'F' ? '선물' : '현물'} · ${tf})${err ? ` · 실패 ${err}` : ''}`);
   if (!results.length) $('scanList').innerHTML = err === list.length
     ? `<div class="empty">바이낸스에서 데이터를 받지 못했어요 (${lastErr}).<br>인터넷 연결을 확인하거나 잠시 뒤 다시 시도해 주세요.</div>`
+    : md === 'vw' ? `<div class="empty">지금 조건에 맞는 종목이 없어요.<br>· VWMA100 이격을 <b>±2~3%</b>로 넓히거나<br>· MA200 여유를 <b>10%</b>나 <b>상관없음</b>으로 낮추거나<br>· 대상을 <b>전체</b>로 늘려 보세요. (200봉 미만 신규 상장은 계산이 안 돼요)</div>`
     : `<div class="empty">지금 조건에 맞는 종목이 없어요.<br>· 두 번째 고점 위치를 <b>20봉 이내</b>로 늘리거나<br>· 첫 RSI 고점을 <b>60</b>, RSI 차이를 <b>2</b>로 낮추거나<br>· 대상을 <b>전체</b>로, 또는 시간봉을 바꿔 보세요.</div>`;
 }
 // ── 백테스트: 과거 다이버전스 뒤 실제 가격 움직임
@@ -691,7 +742,8 @@ async function symbolList(m, o) {
     .sort((a, b) => b.quoteVolume - a.quoteVolume).slice(0, o.top).map(t => t.symbol);
 }
 async function runBacktest() {
-  const my = ++scanGen, o = scanOpts(), m = market, tf = $('sTf').value, bear = o.type === 'bear';
+  const md = mode(), vo = vwOpts();
+  const my = ++scanGen, o = scanOpts(), m = market, tf = $('sTf').value, bear = md === 'div' && o.type === 'bear';
   $('btGo').classList.add('stop'); $('btGo').textContent = '중지'; $('scanGo').disabled = true;
   $('scanBar').style.width = '0'; $('scanInfo').textContent = '종목 목록 불러오는 중…';
   $('scanList').innerHTML = '<div class="empty">과거 1000봉씩 받아서 계산하는 중이에요…</div>';
@@ -700,7 +752,7 @@ async function runBacktest() {
   const A = { sig: 0, h: {}, base: {}, mfe: [], mae: [], from: Infinity, to: 0 }, per = [];
   HZ.forEach(h => { A.h[h] = []; A.base[h] = { n: 0, win: 0, sum: 0 }; });
   let done = 0, idx = 0, err = 0, lastErr = '';
-  const ctx = { m, tf, bear, o, n: list.length };
+  const ctx = { m, tf, bear, o, n: list.length, md, vo };
   const worker = async () => {
     while (idx < list.length && my === scanGen) {
       const sym = list[idx++];
@@ -713,10 +765,15 @@ async function runBacktest() {
         for (let e = 30; e + 20 <= last; e++) for (const h of HZ) {
           const a = dir((b[e + h].close / b[e].close - 1) * 100), B = A.base[h]; B.n++; B.sum += a; if (a > 0) B.win++;
         }
-        // 다이버전스 신호: 두 번째 고점이 확정되는 봉(i2+2)의 종가에 진입
-        const sig = detectDiv(b, rsi, o); let cnt = 0, w10 = 0, s10 = 0;
-        for (const x of sig) {
-          const e = x.i2 + 2; if (e + 20 > last) continue;
+        // 신호: 다이버전스 = 두 번째 고점이 확정되는 봉(i2+2) 종가 진입 / VWMA = 조건을 처음 만족한 봉 종가 진입
+        let entries;
+        if (md === 'vw') {
+          const VA = vwArrays(b); entries = []; let prev = false;
+          for (let e = 200; e <= last; e++) { const ok = !!vwCheck(b, VA, e, vo); if (ok && !prev) entries.push(e); prev = ok; }
+        } else entries = detectDiv(b, rsi, o).map(x => x.i2 + 2);
+        let cnt = 0, w10 = 0, s10 = 0;
+        for (const e of entries) {
+          if (e + 20 > last) continue;
           const entry = b[e].close; cnt++; A.sig++;
           for (const h of HZ) { const a = dir((b[e + h].close / entry - 1) * 100); A.h[h].push(a); if (h === 10) { s10 += a; if (a > 0) w10++; } }
           let hi = -Infinity, lo = Infinity; for (let j = e + 1; j <= e + 20; j++) { hi = Math.max(hi, b[j].high); lo = Math.min(lo, b[j].low); }
@@ -745,7 +802,7 @@ const cl = v => isNaN(v) ? '' : `style="color:${v > 0 ? 'var(--up)' : v < 0 ? 'v
 function renderBacktest(A, per, c, partial) {
   const side = c.bear ? '숏' : '롱', move = c.bear ? '하락' : '상승';
   const day = t => { const d = new Date(t * 1000); return `${d.getUTCFullYear()}.${pad(d.getUTCMonth() + 1)}.${pad(d.getUTCDate())}`; };
-  if (!A.sig) { $('scanList').innerHTML = `<div class="empty">아직 신호가 없어요. 조건(첫 RSI 고점, 간격, RSI 차이)을 완화하거나 대상 종목을 늘려 보세요.</div>`; return; }
+  if (!A.sig) { $('scanList').innerHTML = `<div class="empty">아직 신호가 없어요. ${c.md === 'vw' ? '이격을 넓히거나 MA200 여유 조건을 낮추거나' : '조건(첫 RSI 고점, 간격, RSI 차이)을 완화하거나'} 대상 종목을 늘려 보세요.${c.md === 'vw' && c.tf === '1d' ? ' 일봉은 종목당 약 800일치만 계산돼요.' : ''}</div>`; return; }
   const rows = HZ.map(h => {
     const a = A.h[h], n = a.length, win = a.filter(x => x > 0).length / n * 100, avg = a.reduce((s, x) => s + x, 0) / n, B = A.base[h];
     const bw = B.win / B.n * 100, ba = B.sum / B.n;
@@ -759,9 +816,9 @@ function renderBacktest(A, per, c, partial) {
   else verdict = `아무 때나 진입한 경우와 <b>차이가 거의 없거나 오히려 나빠요</b> (${edge >= 0 ? '+' : ''}${edge.toFixed(1)}%p). 이 기간·조건에서는 다이버전스가 ${move}을 예측하지 못했어요.`;
   const top = [...per].sort((a, b) => b.n - a.n || b.win - a.win).slice(0, 40);
   $('scanList').innerHTML = `<div class="bt">
-    <h4>${c.bear ? '하락' : '상승'} 다이버전스 백테스트${partial ? ' (중간 결과)' : ''}</h4>
+    <h4>${c.md === 'vw' ? 'VWMA100 터치 (롱 기준)' : (c.bear ? '하락' : '상승') + ' 다이버전스'} 백테스트${partial ? ' (중간 결과)' : ''}</h4>
     <div class="sub">${c.m === 'F' ? '선물' : '현물'} · ${c.tf}봉 · ${c.n}개 종목 · ${isFinite(A.from) ? day(A.from) + ' ~ ' + day(A.to) : ''}<br>
-    신호 <b style="color:var(--ink)">${A.sig}개</b> · 두 번째 고점이 확정된 봉의 종가에 ${side} 진입했다고 가정</div>
+    신호 <b style="color:var(--ink)">${A.sig}개</b> · ${c.md === 'vw' ? `이격 ±${(c.vo.band * 100).toFixed(1)}%, MA200 여유 ${Math.round((c.vo.gap - 1) * 100)}% 이상${c.vo.dir === 'all' ? '' : c.vo.dir === 'up' ? ', 아래→위' : ', 위→아래'} 조건을 처음 만족한 봉의 종가에` : '두 번째 고점이 확정된 봉의 종가에'} ${side} 진입했다고 가정</div>
     <table><thead><tr><th>진입 후</th><th>적중률</th><th>평균</th><th>중앙값</th><th>기준 적중률</th><th>기준 평균</th></tr></thead><tbody>
     ${rows.map(x => `<tr><td>${x.h}봉 뒤</td><td ${cl(x.win - x.bw)}>${x.win.toFixed(1)}%</td><td ${cl(x.avg)}>${pc(x.avg)}</td><td ${cl(x.med)}>${pc(x.med)}</td><td>${x.bw.toFixed(1)}%</td><td>${pc(x.ba)}</td></tr>`).join('')}
     </tbody></table>
@@ -779,6 +836,18 @@ function renderBacktest(A, per, c, partial) {
 function renderResults(m, tf) {
   const box = $('scanList');
   if (!results.length) { box.innerHTML = '<div class="empty">아직 찾은 종목이 없어요.</div>'; return; }
+  if (results[0].kind === 'vw') {
+    results.sort((a, b) => (b.rs ?? -1e9) - (a.rs ?? -1e9));
+    box.innerHTML = `<div class="sub" style="color:var(--mute);font-size:11px;padding:2px 8px 6px">마감된 봉 기준 · 상대강도 = 최근 30봉 수익률 − BTC 30봉 수익률 · 상대강도 높은 순</div>` + results.map((x, i) => {
+      const cc = x.chg >= 0 ? 'var(--up)' : 'var(--down)', rc = x.rs == null ? 'var(--ink)' : x.rs >= 0 ? 'var(--up)' : 'var(--down)';
+      return `<button class="res${focus && focus.s === x.s && focus.t2 === x.t2 ? ' on' : ''}" data-r="${i}">
+        <span class="n">${x.s.replace(/USDT$/, '')}<span style="color:var(--mute);font-weight:400;font-size:11px"> ${x.dir === 'up' ? '아래→위 저항' : '위→아래 지지'}</span></span>
+        <span class="a" style="color:${cc}">24h ${x.chg >= 0 ? '+' : ''}${x.chg.toFixed(2)}%</span>
+        <span class="d">이격 <b style="color:var(--ink)">${pc((x.ratio - 1) * 100)}</b> · MA200 여유 <b style="color:var(--ink)">${((x.gap - 1) * 100).toFixed(1)}%</b> · 상대강도 <b style="color:${rc}">${x.rs == null ? '-' : (x.rs >= 0 ? '+' : '') + x.rs.toFixed(2) + '%p'}</b> · VWMA 10봉 기울기 ${x.slope == null ? '-' : pc(x.slope)}</span>
+      </button>`;
+    }).join('');
+    return;
+  }
   results.sort((a, b) => a.ago - b.ago || Math.abs(b.r1 - b.r2) - Math.abs(a.r1 - a.r2));
   box.innerHTML = results.map((x, i) => {
     const bear = x.type === 'bear', c = bear ? 'var(--down)' : 'var(--up)', cc = x.chg >= 0 ? 'var(--up)' : 'var(--down)';
@@ -800,8 +869,14 @@ $('scanList').onclick = e => {
   }
   const b = e.target.closest('[data-r]'); if (!b) return;
   const x = results[+b.dataset.r];
-  focus = { s: x.s, m: x.m, t1: x.t1, t2: x.t2, type: x.type };
-  if (x.type !== $('sType').value) $('sType').value = x.type;
+  if (x.kind === 'vw') {
+    focus = { s: x.s, m: x.m, t2: x.t2, type: 'vw' };
+    let ch = false; for (const k of ['vwma', '200']) if (!show[k]) { show[k] = true; ch = true; }
+    if (ch) { save('bc_show4', JSON.stringify(show)); syncEyes(); }
+  } else {
+    focus = { s: x.s, m: x.m, t1: x.t1, t2: x.t2, type: x.type };
+    if (x.type !== $('sType').value) $('sType').value = x.type;
+  }
   const sameMkt = market === x.m;
   market = x.m; save('bc_mkt', market);
   const sameTf = interval === x.tf;
