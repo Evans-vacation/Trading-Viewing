@@ -18,7 +18,11 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #symForm{position:relative}
 #symList{position:absolute;top:38px;left:0;z-index:30;width:min(380px,calc(100vw - 20px));max-height:min(460px,70vh);overflow-y:auto;background:var(--bg2);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.55);display:none}
 #symList.show{display:block}
-#symList .hd{position:sticky;top:0;background:var(--bg2);padding:7px 10px;font-size:11px;color:var(--mute);border-bottom:1px solid var(--line)}
+#symList .hd{position:sticky;top:0;z-index:1;background:var(--bg2);padding:6px 8px 7px 10px;font-size:11px;color:var(--mute);border-bottom:1px solid var(--line)}
+#symList .tabs{display:flex;gap:4px;margin-top:6px}
+#symList .tabs button{flex:1;height:30px;border-radius:5px;font-size:12px;color:var(--mute);background:var(--bg);border:1px solid var(--line)}
+#symList .tabs button.on{color:#181a20;background:#f0b90b;border-color:#f0b90b;font-weight:700}
+#symList .it .pr small{display:block;color:var(--mute);font-size:11px}
 #symList .it{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;width:100%;padding:8px 10px;text-align:left;font-size:13px;font-variant-numeric:tabular-nums;border-bottom:1px solid rgba(42,46,57,.5)}
 #symList .it:hover,#symList .it.sel{background:var(--line)}
 #symList .it b{font-weight:700}
@@ -1301,14 +1305,16 @@ async function loadSyms(m) {
   const c = symCache[m]; if (c && Date.now() - c.t < 30000) return c.list;
   const all = await api(m, '/ticker/24hr');
   const list = all.filter(t => /USDT$/.test(t.symbol) && Date.now() - t.closeTime < 6 * 3600e3 && !(m === 'S' && /(UP|DOWN|BULL|BEAR)USDT$/.test(t.symbol)))
-    .map(t => ({ s: t.symbol, base: t.symbol.replace(/USDT$/, ''), c: +t.lastPrice, p: +t.priceChangePercent, qv: +t.quoteVolume }))
+    .map(t => ({ s: t.symbol, base: t.symbol.replace(/USDT$/, ''), c: +t.lastPrice, p: +t.priceChangePercent, qv: +t.quoteVolume, v: +t.volume }))
     .sort((a, b) => b.qv - a.qv);
   list.forEach(x => x.ko = KO[x.base] || KO[x.base.replace(/^1000+/, '')] || '');
   symCache[m] = { t: Date.now(), list }; return list;
 }
-let symItems = [], symSel = -1;
+let symItems = [], symSel = -1, symSort = load('bc_symsort', 'def');
+// 정렬: def = 기본(거래대금 순), up/down = 상승률/하락률 순, vol = 24h 거래량(수량 × 현재가, 원화 환산) 순
+const SORTS = { def: (a, b) => b.qv - a.qv, up: (a, b) => b.p - a.p, down: (a, b) => a.p - b.p, vol: (a, b) => b.v * b.c - a.v * a.c };
 function filterSyms(list, q) {
-  q = q.trim(); if (!q) return list;
+  q = q.trim(); if (!q) return [...list].sort(SORTS[symSort] || SORTS.def);
   const hangul = /[ㄱ-ㅎ가-힣]/.test(q), Q = q.toUpperCase().replace(/[^A-Z0-9]/g, '');
   const scored = [];
   for (const x of list) {
@@ -1317,7 +1323,8 @@ function filterSyms(list, q) {
     else if (Q) { if (x.base === Q) sc = 100; else if (x.base.startsWith(Q)) sc = 80; else if (Q.length > 1 && x.base.includes(Q)) sc = 40; else if (x.base.replace(/^1000+/, '').startsWith(Q)) sc = 70; }
     if (sc) scored.push([sc, x]);
   }
-  return scored.sort((a, b) => b[0] - a[0] || b[1].qv - a[1].qv).map(v => v[1]);
+  const so = SORTS[symSort] || SORTS.def;
+  return scored.sort((a, b) => b[0] - a[0] || so(a[1], b[1])).map(v => v[1]);
 }
 async function showSyms() {
   const box = $('symList'), q = $('custom').value, m = market;
@@ -1327,8 +1334,11 @@ async function showSyms() {
   if ($('custom').value !== q && document.activeElement === $('custom')) return showSyms();
   symItems = filterSyms(list, q); symSel = q.trim() && symItems.length ? 0 : -1;
   const shown = symItems.slice(0, 400);
-  box.innerHTML = `<div class="hd">바이낸스 ${m === 'F' ? '선물' : '현물'} USDT · ${q.trim() ? `"${q.trim()}" ${symItems.length}개` : `전체 ${symItems.length}개 (거래대금 순)`}</div>` +
-    (shown.length ? shown.map((x, i) => `<button type="button" class="it${i === symSel ? ' sel' : ''}" data-s="${x.s}" role="option"><span><b>${x.base}</b>${x.ko ? `<span class="kn">${x.ko}</span>` : ''}</span><span class="pr">${fmt(x.c, decimals(x.c))}</span><span class="ch" style="color:${x.p >= 0 ? 'var(--up)' : 'var(--down)'}">${x.p >= 0 ? '+' : ''}${x.p.toFixed(2)}%</span></button>`).join('')
+  const sname = { def: '기본 · 거래대금 순', up: '상승률 높은 순', down: '하락률 높은 순', vol: '24h 거래량 많은 순' }[symSort];
+  const sub = x => symSort === 'vol' ? krw(x.v * x.c * (FX.rate || 1450)) : symSort === 'def' ? krw(x.qv * (FX.rate || 1450)) : '';
+  box.innerHTML = `<div class="hd">바이낸스 ${m === 'F' ? '선물' : '현물'} USDT · ${q.trim() ? `"${q.trim()}" ${symItems.length}개` : `전체 ${symItems.length}개`} · ${sname}
+      <div class="tabs"><button type="button" data-sort="def" class="${symSort === 'def' ? 'on' : ''}">기본</button><button type="button" data-sort="updown" class="${symSort === 'up' || symSort === 'down' ? 'on' : ''}">${symSort === 'down' ? '하락률 ▼' : '상승률 ▲'}</button><button type="button" data-sort="vol" class="${symSort === 'vol' ? 'on' : ''}">거래량</button></div></div>` +
+    (shown.length ? shown.map((x, i) => `<button type="button" class="it${i === symSel ? ' sel' : ''}" data-s="${x.s}" role="option"><span><b>${x.base}</b>${x.ko ? `<span class="kn">${x.ko}</span>` : ''}</span><span class="pr">${fmt(x.c, decimals(x.c))}${sub(x) ? `<small>${sub(x)}</small>` : ''}</span><span class="ch" style="color:${x.p >= 0 ? 'var(--up)' : 'var(--down)'}">${x.p >= 0 ? '+' : ''}${x.p.toFixed(2)}%</span></button>`).join('')
       : '<div class="none">맞는 코인이 없어요. 영문 티커(예: btc)나 한글 이름·초성(예: ㅂㅌ)으로 찾아보세요.</div>');
 }
 function hideSyms() { $('symList').classList.remove('show'); symSel = -1; }
@@ -1344,7 +1354,15 @@ $('custom').addEventListener('keydown', e => {
   } else if (e.key === 'Escape') { hideSyms(); $('custom').blur(); }
 });
 $('symList').addEventListener('pointerdown', e => e.preventDefault()); // 목록 누를 때 입력창 포커스 유지
-$('symList').addEventListener('click', e => { const it = e.target.closest('[data-s]'); if (it) pickSym(it.dataset.s); });
+$('symList').addEventListener('click', e => {
+  const tb = e.target.closest('[data-sort]');
+  if (tb) {
+    const k = tb.dataset.sort;
+    symSort = k === 'updown' ? (symSort === 'up' ? 'down' : 'up') : k; // 상승률 버튼을 다시 누르면 하락률 순
+    save('bc_symsort', symSort); $('symList').scrollTop = 0; showSyms(); return;
+  }
+  const it = e.target.closest('[data-s]'); if (it) pickSym(it.dataset.s);
+});
 $('custom').addEventListener('blur', () => setTimeout(hideSyms, 150));
 $('symForm').onsubmit = e => {
   e.preventDefault(); const v = $('custom').value;
