@@ -15,6 +15,17 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 /* 상단 */
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:6px 10px;border-bottom:1px solid var(--line)}
 .sym{display:flex;gap:6px;align-items:center}
+#symForm{position:relative}
+#symList{position:absolute;top:38px;left:0;z-index:30;width:min(380px,calc(100vw - 20px));max-height:min(460px,70vh);overflow-y:auto;background:var(--bg2);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.55);display:none}
+#symList.show{display:block}
+#symList .hd{position:sticky;top:0;background:var(--bg2);padding:7px 10px;font-size:11px;color:var(--mute);border-bottom:1px solid var(--line)}
+#symList .it{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;width:100%;padding:8px 10px;text-align:left;font-size:13px;font-variant-numeric:tabular-nums;border-bottom:1px solid rgba(42,46,57,.5)}
+#symList .it:hover,#symList .it.sel{background:var(--line)}
+#symList .it b{font-weight:700}
+#symList .it .kn{color:var(--mute);font-size:11px;margin-left:6px}
+#symList .it .pr{text-align:right}
+#symList .it .ch{text-align:right;min-width:62px}
+#symList .none{padding:14px 10px;color:var(--mute);font-size:12px}
 .seg{display:flex;background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:2px;height:32px}
 .seg button{padding:0 10px;border-radius:4px;color:var(--mute);font-size:12px}
 .seg button.on{background:var(--line);color:var(--ink)}
@@ -138,7 +149,7 @@ input{width:104px;text-transform:uppercase}
       <div class="seg" id="mkt"><button data-m="F">선물</button><button data-m="S">현물</button></div>
       <button id="star" aria-label="즐겨찾기 추가/제거" title="즐겨찾기">☆</button>
       <select id="pick" aria-label="코인 선택"></select>
-      <form id="symForm" style="display:flex;gap:4px"><input id="custom" placeholder="코인 검색" aria-label="심볼 직접 입력" autocomplete="off" enterkeyhint="search"><button id="symGo" type="submit" aria-label="코인 검색">이동</button></form>
+      <form id="symForm" style="display:flex;gap:4px"><input id="custom" placeholder="코인 검색" aria-label="심볼 직접 입력" autocomplete="off" enterkeyhint="search"><button id="symGo" type="submit" aria-label="코인 검색">이동</button><div id="symList" role="listbox"></div></form>
     </div>
     <button id="scanTop">다이버전스 검색</button>
     <div><span class="price" id="px">-</span> <span class="chg" id="chg"></span></div>
@@ -1081,7 +1092,89 @@ function setSymbol(s) {
   symbol = s; save('bc_sym', s); start();
 }
 pick.onchange = () => setSymbol(pick.value);
-$('symForm').onsubmit = e => { e.preventDefault(); const v = $('custom').value; if (!v.trim()) return; setSymbol(v); $('custom').value = ''; $('custom').blur(); };
+// ── 코인 검색 목록 (클릭하면 전체, 입력하면 영문 앞글자·포함 / 한글 이름·초성으로 필터)
+const KO = { BTC: '비트코인', ETH: '이더리움', XRP: '리플', SOL: '솔라나', BNB: '바이낸스코인', DOGE: '도지코인', ADA: '에이다', TRX: '트론', AVAX: '아발란체', LINK: '체인링크',
+  DOT: '폴카닷', POL: '폴리곤', MATIC: '폴리곤', SHIB: '시바이누', LTC: '라이트코인', BCH: '비트코인캐시', ETC: '이더리움클래식', XLM: '스텔라루멘', ATOM: '코스모스', NEAR: '니어프로토콜',
+  APT: '앱토스', ARB: '아비트럼', OP: '옵티미즘', SUI: '수이', SEI: '세이', TON: '톤코인', HBAR: '헤데라', ICP: '인터넷컴퓨터', FIL: '파일코인', VET: '비체인', ALGO: '알고랜드',
+  SAND: '샌드박스', MANA: '디센트럴랜드', AXS: '엑시인피니티', EOS: '이오스', AAVE: '에이브', UNI: '유니스왑', IMX: '이뮤터블엑스', STX: '스택스', INJ: '인젝티브', RENDER: '렌더토큰',
+  GRT: '더그래프', PEPE: '페페', WIF: '도그위프햇', BONK: '봉크', FLOKI: '플로키', TIA: '셀레스티아', JUP: '주피터', PYTH: '피스네트워크', ENA: '에테나', ONDO: '온도파이낸스',
+  TRUMP: '오피셜트럼프', WLD: '월드코인', ARKM: '아캄', BLUR: '블러', GALA: '갈라', CHZ: '칠리즈', ENS: '이더리움네임서비스', LDO: '리도다오', CRV: '커브', SNX: '신세틱스',
+  COMP: '컴파운드', ZIL: '질리카', QTUM: '퀀텀', NEO: '네오', IOTA: '아이오타', XTZ: '테조스', THETA: '쎄타토큰', KAVA: '카바', FLOW: '플로우', EGLD: '멀티버스엑스',
+  ZRO: '레이어제로', STRK: '스타크넷', JTO: '지토', ORDI: '오디', PENGU: '펏지펭귄', WLFI: '월드리버티파이낸셜', KAIA: '카이아', BTT: '비트토렌트', ZRX: '제로엑스',
+  BAT: '베이직어텐션토큰', ANKR: '앵커', CELO: '셀로', MASK: '마스크네트워크', MINA: '미나', ROSE: '오아시스', HIVE: '하이브', STEEM: '스팀', IOST: '아이오에스티', ONT: '온톨로지',
+  GAS: '가스', MOVE: '무브먼트', ME: '매직에덴', VIRTUAL: '버추얼프로토콜', PENDLE: '펜들', ETHFI: '이더파이', EIGEN: '아이겐레이어', AR: '아르위브', CAKE: '팬케이크스왑',
+  FET: '페치', TAO: '비텐서', KAITO: '카이토', BERA: '베라체인', ZK: '지케이싱크', ICX: '아이콘', XEC: '이캐시', CHR: '크로미아', SXP: '솔라', T: '쓰레스홀드',
+  POWR: '파워렛저', ARDR: '아더', STORJ: '스토리지', GLM: '골렘', SC: '시아코인', JST: '저스트', SUN: '썬', BEL: '벨라프로토콜', AUDIO: '오디우스', API3: '에이피아이쓰리',
+  LPT: '라이브피어', OM: '만트라', MOCA: '모카네트워크', SAGA: '사가', DYDX: '디와이디엑스', GMT: '스테픈', ID: '스페이스아이디', CYBER: '사이버', MAGIC: '매직', TLM: '에일리언월드' };
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const cho = ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? CHO[Math.floor(c / 588)] : ch; };
+// 한글 질의: 초성만 쳐도, 완성 글자를 섞어 쳐도 매칭 (예: ㅂㅌ, 비ㅌ, 비트)
+function koMatch(name, q) {
+  const n = [...name], Q = [...q];
+  for (let st = 0; st + Q.length <= n.length; st++) {
+    let ok = true;
+    for (let k = 0; k < Q.length && ok; k++) { const a = n[st + k], b = Q[k]; ok = a === b || (CHO.includes(b) && cho(a) === b); }
+    if (ok) return st === 0 ? 2 : 1;
+  }
+  return 0;
+}
+const symCache = {};
+async function loadSyms(m) {
+  const c = symCache[m]; if (c && Date.now() - c.t < 30000) return c.list;
+  const all = await api(m, '/ticker/24hr');
+  const list = all.filter(t => /USDT$/.test(t.symbol) && Date.now() - t.closeTime < 6 * 3600e3 && !(m === 'S' && /(UP|DOWN|BULL|BEAR)USDT$/.test(t.symbol)))
+    .map(t => ({ s: t.symbol, base: t.symbol.replace(/USDT$/, ''), c: +t.lastPrice, p: +t.priceChangePercent, qv: +t.quoteVolume }))
+    .sort((a, b) => b.qv - a.qv);
+  list.forEach(x => x.ko = KO[x.base] || KO[x.base.replace(/^1000+/, '')] || '');
+  symCache[m] = { t: Date.now(), list }; return list;
+}
+let symItems = [], symSel = -1;
+function filterSyms(list, q) {
+  q = q.trim(); if (!q) return list;
+  const hangul = /[ㄱ-ㅎ가-힣]/.test(q), Q = q.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const scored = [];
+  for (const x of list) {
+    let sc = 0;
+    if (hangul) { const k = x.ko ? koMatch(x.ko, q) : 0; if (k) sc = k === 2 ? 60 : 30; }
+    else if (Q) { if (x.base === Q) sc = 100; else if (x.base.startsWith(Q)) sc = 80; else if (Q.length > 1 && x.base.includes(Q)) sc = 40; else if (x.base.replace(/^1000+/, '').startsWith(Q)) sc = 70; }
+    if (sc) scored.push([sc, x]);
+  }
+  return scored.sort((a, b) => b[0] - a[0] || b[1].qv - a[1].qv).map(v => v[1]);
+}
+async function showSyms() {
+  const box = $('symList'), q = $('custom').value, m = market;
+  box.classList.add('show');
+  if (!symCache[m]) box.innerHTML = '<div class="none">바이낸스 코인 목록 불러오는 중…</div>';
+  let list; try { list = await loadSyms(m); } catch (e) { box.innerHTML = `<div class="none">목록을 불러오지 못했어요 (${e.message})</div>`; return; }
+  if ($('custom').value !== q && document.activeElement === $('custom')) return showSyms();
+  symItems = filterSyms(list, q); symSel = q.trim() && symItems.length ? 0 : -1;
+  const shown = symItems.slice(0, 400);
+  box.innerHTML = `<div class="hd">바이낸스 ${m === 'F' ? '선물' : '현물'} USDT · ${q.trim() ? `"${q.trim()}" ${symItems.length}개` : `전체 ${symItems.length}개 (거래대금 순)`}</div>` +
+    (shown.length ? shown.map((x, i) => `<button type="button" class="it${i === symSel ? ' sel' : ''}" data-s="${x.s}" role="option"><span><b>${x.base}</b>${x.ko ? `<span class="kn">${x.ko}</span>` : ''}</span><span class="pr">${fmt(x.c, decimals(x.c))}</span><span class="ch" style="color:${x.p >= 0 ? 'var(--up)' : 'var(--down)'}">${x.p >= 0 ? '+' : ''}${x.p.toFixed(2)}%</span></button>`).join('')
+      : '<div class="none">맞는 코인이 없어요. 영문 티커(예: btc)나 한글 이름·초성(예: ㅂㅌ)으로 찾아보세요.</div>');
+}
+function hideSyms() { $('symList').classList.remove('show'); symSel = -1; }
+function pickSym(s) { hideSyms(); $('custom').value = ''; $('custom').blur(); setSymbol(s); }
+$('custom').addEventListener('focus', showSyms);
+$('custom').addEventListener('click', showSyms);
+$('custom').addEventListener('input', showSyms);
+$('custom').addEventListener('keydown', e => {
+  const items = $('symList').querySelectorAll('.it'); if (!items.length) { if (e.key === 'Escape') hideSyms(); return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); symSel = Math.max(0, Math.min(items.length - 1, symSel + (e.key === 'ArrowDown' ? 1 : -1)));
+    items.forEach((el, i) => el.classList.toggle('sel', i === symSel)); items[symSel].scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'Escape') { hideSyms(); $('custom').blur(); }
+});
+$('symList').addEventListener('pointerdown', e => e.preventDefault()); // 목록 누를 때 입력창 포커스 유지
+$('symList').addEventListener('click', e => { const it = e.target.closest('[data-s]'); if (it) pickSym(it.dataset.s); });
+$('custom').addEventListener('blur', () => setTimeout(hideSyms, 150));
+$('symForm').onsubmit = e => {
+  e.preventDefault(); const v = $('custom').value;
+  if (symSel >= 0 && symItems[symSel]) return pickSym(symItems[symSel].s);
+  if (!v.trim()) return;
+  if (/[ㄱ-ㅎ가-힣]/.test(v)) { if (symItems[0]) pickSym(symItems[0].s); return; }
+  pickSym(v);
+};
 $('mkt').onclick = e => {
   const b = e.target.closest('[data-m]'); if (!b || b.dataset.m === market) return;
   market = b.dataset.m; save('bc_mkt', market);
