@@ -224,7 +224,7 @@ const IND = [
   { k: '200', name: 'MA 200 close 0', color: '#22ab94', p: 200 },
   { k: 'vwma', name: 'VWMA 100', color: '#ffffff', p: 100, w: 2 },
   { k: 'bb', name: 'BB 20 2', color: '#9598a1', p: 20 },
-  { k: 'div', name: 'RSI 다이버전스', color: '#f6465d' }
+  { k: 'div', name: '검색 신호', color: '#f0b90b' }
 ];
 const PANES = [{ k: 'rsi', name: 'RSI 14', color: '#f0a03c' }, { k: 'vol', name: 'Volume', color: '#2ebd85' }];
 
@@ -634,9 +634,27 @@ function updateDivs(force) {
     marks.push({ time: bars[x.i2].time, position: bear ? 'aboveBar' : 'belowBar', color: col, shape: bear ? 'arrowDown' : 'arrowUp', text: bear ? '하락D' : '상승D' });
   }
   if (vwMark != null && bars.some(b => b.time === vwMark)) marks.push({ time: vwMark, position: 'belowBar', color: '#ffffff', shape: 'arrowUp', text: focus.label || 'VWMA 터치' });
+  // 검색 패널에서 고른 검색 종류의 신호도 지금 차트에 표시 (마감된 봉 기준, 조건을 처음 만족한 봉)
+  let sigInfo = '';
+  const md = mode();
+  if (show.div && md !== 'div' && bars.length > 61) {
+    if (md === 'penta') sigInfo = ' · 펜타는 차트 표시 미지원';
+    else {
+      const b = bars.slice(0, -1), mo = modeOpts(), vo = vwOpts(), X = md === 'vw' ? vwArrays(b) : indArrays(b);
+      const chk = i => md === 'vw' ? vwCheck(b, X, i, vo) : CHECK[md](b, X, i, mo);
+      const sm = []; let prev = false, cnt = 0, nowRes = null;
+      for (let i = 60; i < b.length; i++) {
+        const res = chk(i);
+        if (res && !prev) { cnt++; sm.push({ time: b[i].time, position: 'belowBar', color: '#f0b90b', shape: 'arrowUp', text: md === 'vw' ? 'VWMA' : res.label }); }
+        prev = !!res; if (i === b.length - 1) nowRes = res;
+      }
+      marks.push(...sm.slice(-30));
+      sigInfo = ` · ${MODES[md].name} ${cnt}회${nowRes ? ' · 지금 충족 ✔' : ''}`;
+    }
+  }
   marks.sort((a, b) => a.time - b.time);
   candle.setMarkers(marks);
-  $('lvdiv').textContent = show.div ? `${list.length}개 (${o.type === 'bear' ? '하락' : '상승'})` : '';
+  $('lvdiv').textContent = show.div ? `RSI ${o.type === 'bear' ? '하락' : '상승'}D ${list.length}개${sigInfo}` : '';
 }
 function focusDiv() {
   const i1 = bars.findIndex(b => b.time === (focus.type === 'vw' ? focus.t2 : focus.t1));
@@ -672,7 +690,11 @@ const MODES = {
   gold: { name: '완벽 정배열 + 매집', tf: '1d' }, eden: { name: 'EDEN 지지/반전', tf: '1d' },
   cross: { name: '50일선 변곡점', tf: '1d' }, penta: { name: '펜타 5단계', tf: '1d', noBt: true }
 };
-const STABLE = /^(USDC|BUSD|DAI|FDUSD|TUSD|USDP|PYUSD|USDE|USDD|USD0|WUSD|EURA|EUR|WBTC|WETH|WBNB|STETH|XUSD|RLUSD|USD1)USDT$/;
+// 스테이블코인·법정화폐·래핑 토큰 (가격이 고정되거나 다른 코인을 그대로 따라감)
+const STABLE = /^(USDC|BUSD|DAI|FDUSD|TUSD|TUSDB|USDP|PAX|PYUSD|USDE|SUSDE|USDD|USD0|USDS|SUSDS|USDX|WUSD|XUSD|RLUSD|USD1|USDF|USDG|USDQ|USDR|USDL|BFUSD|LISUSD|FRAX|FXUSD|LUSD|GUSD|SUSD|CUSD|CRVUSD|GHO|DOLA|MIM|UST|EURA|EUR|EURI|AEUR|EURC|EURT|EURS|GBP|AUD|BRL|TRY|JPY|IDRT|BIDR|BVND|UAH|NGN|RUB|ZAR|PLN|RON|ARS|MXN|COP|CZK|WBTC|WETH|WBNB|STETH|WSTETH|BETH|WBETH|BNSOL|CBBTC|BTCB)USDT$/;
+const isStable = s => STABLE.test(s);
+// 목록에 없는 새 스테이블도 걸러내기: 최근 100봉 종가 변동폭이 2% 미만이면 제외
+const isFlat = b => { const c = b.slice(-100).map(x => x.close); if (c.length < 30) return false; const mx = Math.max(...c), mn = Math.min(...c); return (mx - mn) / ((mx + mn) / 2) < 0.02; };
 const smaArr = (a, n) => { const o = new Array(a.length).fill(null); let s = 0; for (let i = 0; i < a.length; i++) { s += a[i]; if (i >= n) s -= a[i - n]; if (i >= n - 1) o[i] = s / n; } return o; };
 function indArrays(b) {
   const c = b.map(x => x.close), v = b.map(x => x.volume), V = vwArrays(b);
@@ -720,7 +742,7 @@ const CHECK = {
 function modeOpts() { return { gAcc: +$('gAcc').value, ePat: $('ePat').value, cNear: +$('cNear').value / 100, pStage: $('pStage').value, pRsi: +$('pRsi').value }; }
 // combine_ver3.py: 시장 기준 = BTC/ETH/스테이블 제외 거래대금 상위 40개 알트의 평균 (VWMA100 비율, 3봉 수익률)
 async function pentaBench(m, tf, tickers) {
-  const alts = tickers.filter(t => /USDT$/.test(t.symbol) && !/^(BTC|ETH)USDT$/.test(t.symbol) && !STABLE.test(t.symbol) && +t.quoteVolume > 0 && Date.now() - t.closeTime < 6 * 3600e3)
+  const alts = tickers.filter(t => /USDT$/.test(t.symbol) && !/^(BTC|ETH)USDT$/.test(t.symbol) && !isStable(t.symbol) && +t.quoteVolume > 0 && Date.now() - t.closeTime < 6 * 3600e3)
     .sort((a, b) => b.quoteVolume - a.quoteVolume).slice(0, 40).map(t => t.symbol);
   const ratios = [], rets = [];
   for (let i = 0; i < alts.length; i += 5) {
@@ -774,7 +796,7 @@ function scanLabel() {
 }
 $('sTf').addEventListener('change', scanLabel);
 $('sMode').addEventListener('change', () => { const M = MODES[mode()]; $('sTf').value = M.tf || '4h'; results = []; $('scanList').innerHTML = '<div class="empty">조건을 고르고 <b>검색 시작</b> 또는 <b>백테스트</b>를 누르세요.</div>'; scanLabel(); });
-['sType', 'sTh', 'sDiff', 'sGap'].forEach(id => $(id).addEventListener('change', () => { scanLabel(); updateDivs(true); }));
+['sType', 'sTh', 'sDiff', 'sGap', 'sMode', 'vBand', 'vGap', 'vDir', 'gAcc', 'ePat', 'cNear'].forEach(id => $(id).addEventListener('change', () => { scanLabel(); updateDivs(true); }));
 $('btGo').onclick = () => { if ($('btGo').classList.contains('stop')) { scanGen++; scanDone('중지됨'); } else runBacktest(); };
 $('scanGo').onclick = () => { if ($('scanGo').classList.contains('stop')) { scanGen++; scanDone('중지됨'); } else runScan(); };
 function scanDone(t) { $('scanGo').classList.remove('stop'); $('scanGo').textContent = '검색 시작'; $('btGo').classList.remove('stop'); $('btGo').textContent = '백테스트'; $('scanGo').disabled = false; $('btGo').disabled = !!MODES[mode()].noBt; if (t) $('scanInfo').textContent = t; }
@@ -788,7 +810,7 @@ async function runScan() {
   try {
     if (o.top === 'cur') list = [{ symbol, priceChangePercent: 0, quoteVolume: 0 }]; else {
     const all = await api(m, '/ticker/24hr');
-    list = all.filter(t => /USDT$/.test(t.symbol) && +t.quoteVolume > 0 && Date.now() - t.closeTime < 6 * 3600e3 && !(m === 'S' && /(UP|DOWN|BULL|BEAR)USDT$/.test(t.symbol)))
+    list = all.filter(t => /USDT$/.test(t.symbol) && +t.quoteVolume > 0 && Date.now() - t.closeTime < 6 * 3600e3 && !isStable(t.symbol) && !(m === 'S' && /(UP|DOWN|BULL|BEAR)USDT$/.test(t.symbol)))
       .sort((a, b) => b.quoteVolume - a.quoteVolume).slice(0, o.top); }
   } catch (e) { scanDone('목록을 불러오지 못했어요'); $('scanList').innerHTML = `<div class="empty">바이낸스 ${m === 'F' ? '선물' : '현물'} 종목 목록을 받지 못했어요 (${e.message}).<br>${m === 'F' ? '상단에서 현물로 바꿔서 다시 시도해 보세요.' : '잠시 뒤 다시 시도해 주세요.'}</div>`; return; }
   let done = 0, idx = 0, err = 0, lastErr = '';
@@ -804,6 +826,7 @@ async function runScan() {
       const t = list[idx++];
       try {
         const k = await api(m, `/klines?symbol=${t.symbol}&interval=${tf}&limit=300`);
+        if (o.top !== 'cur' && isFlat(k.map(toBar))) { done++; continue; }
         if (md === 'vw') {
           const b = k.map(toBar).slice(0, -1), A = vwArrays(b), L = b.length - 1, x = L >= 0 ? vwCheck(b, A, L, vo) : null;
           if (x && my === scanGen) {
@@ -850,7 +873,7 @@ const HZ = [5, 10, 20], FEE = 0.1;
 async function symbolList(m, o) {
   if (o.top === 'cur') return [symbol];
   const all = await api(m, '/ticker/24hr');
-  return all.filter(t => /USDT$/.test(t.symbol) && +t.quoteVolume > 0 && Date.now() - t.closeTime < 6 * 3600e3 && !(m === 'S' && /(UP|DOWN|BULL|BEAR)USDT$/.test(t.symbol)))
+  return all.filter(t => /USDT$/.test(t.symbol) && +t.quoteVolume > 0 && Date.now() - t.closeTime < 6 * 3600e3 && !isStable(t.symbol) && !(m === 'S' && /(UP|DOWN|BULL|BEAR)USDT$/.test(t.symbol)))
     .sort((a, b) => b.quoteVolume - a.quoteVolume).slice(0, o.top).map(t => t.symbol);
 }
 async function runBacktest() {
@@ -872,6 +895,7 @@ async function runBacktest() {
       try {
         const k = await api(m, `/klines?symbol=${sym}&interval=${tf}&limit=1000`);
         const b = k.map(toBar), n = b.length, rsi = calcRSI(b), last = n - 2; // 마지막 봉은 진행 중이라 제외
+        if (o.top !== 'cur' && isFlat(b)) { done++; continue; }
         if (n > 60) { A.from = Math.min(A.from, b[0].time); A.to = Math.max(A.to, b[last].time); }
         const dir = r => bear ? -r : r;
         // 기준선: 아무 봉에서나 진입했을 때
