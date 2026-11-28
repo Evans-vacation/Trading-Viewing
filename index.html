@@ -171,13 +171,13 @@ input{width:104px;text-transform:uppercase}
       <div class="sh-head"><b id="scanTitle">RSI 다이버전스 검색</b><button id="scanX" aria-label="닫기">×</button></div>
       <div class="sh-opts">
         <label>검색 종류<select id="sMode"><option value="div">RSI 다이버전스</option><option value="vw">VWMA100 터치</option><option value="gold">완벽 정배열 + 매집 (goline)</option><option value="eden">EDEN 지지/반전 (hill)</option><option value="cross">50일선 변곡점 (cross)</option><option value="penta">펜타 5단계 (combine)</option></select></label>
-        <label class="o o-div">유형<select id="sType"><option value="bear">하락 (가격 고점↑ RSI 고점↓)</option><option value="bull">상승 (가격 저점↓ RSI 저점↑)</option></select></label>
+        <label class="o o-div">유형<select id="sType"><option value="both" selected>둘 다 (하락 + 상승)</option><option value="bear">하락 (가격 고점↑ RSI 고점↓)</option><option value="bull">상승 (가격 저점↓ RSI 저점↑)</option></select></label>
         <label>시간봉<select id="sTf"><option value="15m">15분</option><option value="1h">1시간</option><option value="4h" selected>4시간</option><option value="1d">1일</option></select></label>
         <label>대상<select id="sTop"><option value="50">거래대금 상위 50</option><option value="100" selected>거래대금 상위 100</option><option value="200">거래대금 상위 200</option><option value="9999">전체</option><option value="cur">지금 보는 코인만</option></select></label>
         <label class="o o-div"><span id="sThL">첫 RSI 고점 이상</span><select id="sTh"><option value="60" selected>60</option><option value="65">65</option><option value="70">70</option><option value="75">75</option></select></label>
         <label class="o o-div">두 번째 고점 위치<select id="sRecent"><option value="3">최근 3봉 이내</option><option value="5">최근 5봉 이내</option><option value="10" selected>최근 10봉 이내</option><option value="20">최근 20봉 이내</option></select></label>
         <label class="o o-div">RSI 최소 차이<select id="sDiff"><option value="2">2 이상</option><option value="3" selected>3 이상</option><option value="5">5 이상</option><option value="8">8 이상</option></select></label>
-        <label class="o o-div">두 고점 간격<select id="sGap"><option value="5-30">5~30봉</option><option value="5-60" selected>5~60봉</option><option value="5-100">5~100봉</option></select></label>
+        <label class="o o-div">두 고점 간격<select id="sGap"><option value="5-30">5~30봉</option><option value="5-60" selected>5~60봉</option><option value="5-100">5~100봉</option><option value="10-200">10~200봉</option></select></label>
         <label class="o o-vw">VWMA100 이격<select id="vBand"><option value="0.5">±0.5% 이내</option><option value="1" selected>±1% 이내</option><option value="2">±2% 이내</option><option value="3">±3% 이내</option></select></label>
         <label class="o o-vw">MA200 여유 (MA200이 현재가보다 위)<select id="vGap"><option value="0">상관없음</option><option value="10">10% 이상</option><option value="20" selected>20% 이상</option><option value="30">30% 이상</option></select></label>
         <label class="o o-gold">최소 매집봉 (최근 30봉)<select id="gAcc"><option value="0" selected>상관없음</option><option value="1">1회 이상</option><option value="2">2회 이상</option><option value="3">3회 이상</option></select></label>
@@ -600,6 +600,9 @@ function detectDiv(b, r, o) {
   }
   return out;
 }
+// 유형이 '둘 다'면 하락·상승을 각각 찾아서 합침 (상승 = 하락의 반대: 저가 기준, 가격 저점↓ + RSI 저점↑)
+const divTypes = o => o.type === 'both' ? ['bear', 'bull'] : [o.type];
+function detectAll(b, r, o) { return divTypes(o).flatMap(tp => detectDiv(b, r, { ...o, type: tp }).map(x => ({ ...x, type: tp }))).sort((a, c) => a.i2 - c.i2); }
 function scanOpts() {
   const [minGap, maxGap] = $('sGap').value.split('-').map(Number);
   return { type: $('sType').value, th: +$('sTh').value, diff: +$('sDiff').value, recent: +$('sRecent').value, top: $('sTop').value === 'cur' ? 'cur' : +$('sTop').value, minGap, maxGap };
@@ -612,7 +615,7 @@ function updateDivs(force) {
   clearDivs();
   if (!bars.length) { $('lvdiv').textContent = ''; return; }
   const rsi = ind.rsi || calcRSI(bars);
-  let list = show.div ? detectDiv(bars, rsi, o).slice(-15).map(x => ({ ...x, type: o.type })) : [];
+  let list = show.div ? divTypes(o).flatMap(tp => detectDiv(bars, rsi, { ...o, type: tp }).slice(-15).map(x => ({ ...x, type: tp }))) : [];
   // 검색 결과에서 들어온 경우 해당 다이버전스는 항상 표시
   const vwMark = focus && focus.type === 'vw' && focus.s === symbol && focus.m === market ? focus.t2 : null;
   if (focus && focus.type !== 'vw' && focus.s === symbol && focus.m === market) {
@@ -654,7 +657,8 @@ function updateDivs(force) {
   }
   marks.sort((a, b) => a.time - b.time);
   candle.setMarkers(marks);
-  $('lvdiv').textContent = show.div ? `RSI ${o.type === 'bear' ? '하락' : '상승'}D ${list.length}개${sigInfo}` : '';
+  const nb = list.filter(x => x.type === 'bear').length, nu = list.length - nb;
+  $('lvdiv').textContent = show.div ? `RSI ${o.type === 'both' ? `하락D ${nb}개 · 상승D ${nu}개` : o.type === 'bear' ? `하락D ${nb}개` : `상승D ${nu}개`}${sigInfo}` : '';
 }
 function focusDiv() {
   const i1 = bars.findIndex(b => b.time === (focus.type === 'vw' ? focus.t2 : focus.t1));
@@ -789,9 +793,11 @@ function scanLabel() {
   const md = mode(); $('scan').dataset.mode = md;
   $('scanTitle').textContent = MODES[md].name + ' 검색';
   $('btGo').disabled = !!MODES[md].noBt; $('btGo').title = MODES[md].noBt ? '펜타는 4시간봉 RSI가 섞여 있어 백테스트를 지원하지 않아요' : '';
-  const bear = $('sType').value === 'bear';
-  $('sThL').textContent = bear ? '첫 RSI 고점 이상' : '첫 RSI 저점 이하';
-  [...$('sTh').options].forEach(op => op.textContent = bear ? op.value : String(100 - op.value));
+  const ty = $('sType').value;
+  $('sThL').textContent = ty === 'bear' ? '첫 RSI 고점 이상' : ty === 'bull' ? '첫 RSI 저점 이하' : 'RSI 기준 (하락: 고점 이상 / 상승: 저점 이하)';
+  [...$('sTh').options].forEach(op => op.textContent = ty === 'bear' ? op.value : ty === 'bull' ? String(100 - op.value) : `${op.value} / ${100 - op.value}`);
+  $('btGo').disabled = !!MODES[md].noBt || (md === 'div' && ty === 'both');
+  $('btGo').title = MODES[md].noBt ? '펜타는 4시간봉 RSI가 섞여 있어 백테스트를 지원하지 않아요' : md === 'div' && ty === 'both' ? '백테스트는 유형을 하락 또는 상승 하나로 골라 주세요 (방향이 반대라 섞으면 결과가 의미 없어요)' : '';
   if (!scanGen || !results.length) $('scanInfo').textContent = `${market === 'F' ? '선물' : '현물'} · ${$('sTf').value} 기준`;
 }
 $('sTf').addEventListener('change', scanLabel);
@@ -799,7 +805,7 @@ $('sMode').addEventListener('change', () => { const M = MODES[mode()]; $('sTf').
 ['sType', 'sTh', 'sDiff', 'sGap', 'sMode', 'vBand', 'vGap', 'vDir', 'gAcc', 'ePat', 'cNear'].forEach(id => $(id).addEventListener('change', () => { scanLabel(); updateDivs(true); }));
 $('btGo').onclick = () => { if ($('btGo').classList.contains('stop')) { scanGen++; scanDone('중지됨'); } else runBacktest(); };
 $('scanGo').onclick = () => { if ($('scanGo').classList.contains('stop')) { scanGen++; scanDone('중지됨'); } else runScan(); };
-function scanDone(t) { $('scanGo').classList.remove('stop'); $('scanGo').textContent = '검색 시작'; $('btGo').classList.remove('stop'); $('btGo').textContent = '백테스트'; $('scanGo').disabled = false; $('btGo').disabled = !!MODES[mode()].noBt; if (t) $('scanInfo').textContent = t; }
+function scanDone(t) { $('scanGo').classList.remove('stop'); $('scanGo').textContent = '검색 시작'; $('btGo').classList.remove('stop'); $('btGo').textContent = '백테스트'; $('scanGo').disabled = false; $('btGo').disabled = !!MODES[mode()].noBt || (mode() === 'div' && $('sType').value === 'both'); if (t) $('scanInfo').textContent = t; }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function runScan() {
   const my = ++scanGen, o = scanOpts(), m = market, tf = $('sTf').value, bear = o.type === 'bear';
@@ -846,10 +852,12 @@ async function runScan() {
           if (my === scanGen) { $('scanBar').style.width = (done / list.length * 100) + '%'; $('scanInfo').textContent = `${done}/${list.length} 검사 · ${results.length}개 발견`; }
           await sleep(md === 'penta' ? 120 : 60); continue;
         }
-        const b = k.map(toBar), rsi = calcRSI(b), found = detectDiv(b, rsi, o).filter(x => b.length - 1 - x.i2 <= o.recent);
-        if (found.length && my === scanGen) {
-          const x = found[found.length - 1], v = i => bear ? b[i].high : b[i].low;
-          results.push({ s: t.symbol, m, tf, type: o.type, r1: x.r1, r2: x.r2, pct: (v(x.i2) / v(x.i1) - 1) * 100, ago: b.length - 1 - x.i2,
+        const b = k.map(toBar), rsi = calcRSI(b);
+        for (const tp of divTypes(o)) {
+          const found = detectDiv(b, rsi, { ...o, type: tp }).filter(x => b.length - 1 - x.i2 <= o.recent);
+          if (!found.length || my !== scanGen) continue;
+          const x = found[found.length - 1], v = i => tp === 'bear' ? b[i].high : b[i].low;
+          results.push({ s: t.symbol, m, tf, type: tp, r1: x.r1, r2: x.r2, pct: (v(x.i2) / v(x.i1) - 1) * 100, ago: b.length - 1 - x.i2,
             gap: x.i2 - x.i1, t1: b[x.i1].time, t2: b[x.i2].time, chg: +t.priceChangePercent, qv: +t.quoteVolume });
           renderResults(m, tf);
         }
@@ -878,7 +886,7 @@ async function symbolList(m, o) {
 }
 async function runBacktest() {
   const md = mode(), vo = vwOpts(), mo = modeOpts();
-  if (MODES[md].noBt) return;
+  if (MODES[md].noBt || (md === 'div' && $('sType').value === 'both')) return;
   const my = ++scanGen, o = scanOpts(), m = market, tf = $('sTf').value, bear = md === 'div' && o.type === 'bear';
   $('btGo').classList.add('stop'); $('btGo').textContent = '중지'; $('scanGo').disabled = true;
   $('scanBar').style.width = '0'; $('scanInfo').textContent = '종목 목록 불러오는 중…';
@@ -1046,7 +1054,7 @@ $('scanList').onclick = e => {
     if (ch) { save('bc_show4', JSON.stringify(show)); syncEyes(); }
   } else {
     focus = { s: x.s, m: x.m, t1: x.t1, t2: x.t2, type: x.type };
-    if (x.type !== $('sType').value) $('sType').value = x.type;
+    if ($('sType').value !== 'both' && x.type !== $('sType').value) $('sType').value = x.type;
   }
   const sameMkt = market === x.m;
   market = x.m; save('bc_mkt', market);
