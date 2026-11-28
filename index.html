@@ -37,8 +37,9 @@ input{width:104px;text-transform:uppercase}
 #star.on{color:var(--star)}
 .price{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
 .chg{font-weight:600;font-variant-numeric:tabular-nums}
-.stats{display:flex;gap:12px;flex-wrap:wrap;color:var(--mute);font-size:12px}
-.stats b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums;margin-left:4px}
+.stats{display:flex;gap:12px;flex-wrap:wrap;color:#9598a1;font-size:var(--fs-stat,14px)}
+.stats b{color:#eaecef;font-weight:600;font-variant-numeric:tabular-nums;margin-left:4px}
+#fsBtn{height:28px;padding:0 9px;border-radius:4px;color:var(--ink);font-size:12px;border:1px solid var(--line);background:var(--bg2);margin-right:6px}
 /* 즐겨찾기 */
 .favs{display:flex;gap:6px;padding:5px 8px;border-bottom:1px solid var(--line);overflow-x:auto;white-space:nowrap;scrollbar-width:none}
 .favs::-webkit-scrollbar{display:none}
@@ -139,7 +140,7 @@ input{width:104px;text-transform:uppercase}
 .bt .kv{display:flex;justify-content:space-between;font-size:12px;padding:4px 2px}
 .bt .kv span:first-child{color:var(--mute)}
 #scanList .empty{color:var(--mute);font-size:12px;padding:16px 8px;line-height:1.6}
-@media(max-width:600px){.price{font-size:17px}.stats{font-size:11px;gap:8px}input{width:84px}#status{right:66px}#toLive,#panel{right:66px}#wrap.side{--side:0px}.lg{font-size:11px}#clock{display:none}}
+@media(max-width:600px){.price{font-size:17px}.stats{font-size:calc(var(--fs-stat,14px) - 1px);gap:8px}input{width:84px}#status{right:66px}#toLive,#panel{right:66px}#wrap.side{--side:0px}.lg{font-size:11px}#clock{display:none}}
 </style>
 </head>
 <body>
@@ -209,6 +210,7 @@ input{width:104px;text-transform:uppercase}
   <div class="foot">
     <button id="reset" title="확대/이동 초기화">⟲ 초기화</button>
     <span class="sp"></span>
+    <button id="fsBtn" title="가격축·상단 정보 글자 크기">글자 보통</button>
     <span id="clock"></span>
     <button class="mode" id="mPct">%</button><button class="mode" id="mLog">log</button><button class="mode on" id="mAuto">auto</button>
   </div>
@@ -252,7 +254,7 @@ const favData = {};
 // ── 차트
 const chart = LightweightCharts.createChart($('chart'), {
   autoSize: true,
-  layout: { background: { color: '#161a25' }, textColor: '#b2b5be', fontSize: 11 },
+  layout: { background: { color: '#161a25' }, textColor: '#d1d4dc', fontSize: 13 },
   grid: { vertLines: { color: '#232733' }, horzLines: { color: '#232733' } },
   crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
   rightPriceScale: { borderColor: '#2a2e39' },
@@ -570,6 +572,18 @@ $('chart').addEventListener('pointerdown', e => {
 });
 applyMode();
 setInterval(() => { const d = new Date(Date.now() + KST * 1000); $('clock').textContent = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} UTC+9`; }, 1000);
+
+// ── 글자 크기 (작게 / 보통 / 크게) : 가격축·시간축 숫자와 상단 정보
+const FS = [{ n: '작게', ax: 11, st: 12 }, { n: '보통', ax: 13, st: 14 }, { n: '크게', ax: 15, st: 16 }];
+let fsIdx = +load('bc_fs', '1'); if (!FS[fsIdx]) fsIdx = 1;
+function applyFs() {
+  const f = FS[fsIdx];
+  chart.applyOptions({ layout: { fontSize: f.ax } });
+  document.documentElement.style.setProperty('--fs-stat', f.st + 'px');
+  $('fsBtn').textContent = '글자 ' + f.n; save('bc_fs', String(fsIdx)); requestAnimationFrame(overlay);
+}
+$('fsBtn').onclick = () => { fsIdx = (fsIdx + 1) % FS.length; applyFs(); };
+applyFs();
 
 // ── 범례 (한 번 만들고 값만 갱신)
 const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
