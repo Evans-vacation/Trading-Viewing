@@ -1,0 +1,52 @@
+name: 네이버 환율 업데이트
+
+on:
+  schedule:
+    - cron: '7 */2 * * *'   # 2시간마다 (UTC 기준 짝수시 7분 = 한국시간 홀수시 7분)
+  workflow_dispatch:        # Actions 탭에서 수동 실행 가능
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 네이버 금융에서 원/달러 환율 가져오기
+        run: |
+          python3 - <<'PY'
+          import re, json, urllib.request, datetime
+          def get(u):
+              req = urllib.request.Request(u, headers={'User-Agent': 'Mozilla/5.0'})
+              return urllib.request.urlopen(req, timeout=20).read()
+          rate, src = None, ''
+          try:
+              html = get('https://finance.naver.com/marketindex/').decode('euc-kr', 'ignore')
+              m = re.search(r'id="exchangeList".*?class="value">\s*([\d,]+\.\d+)', html, re.S)
+              if m:
+                  rate, src = float(m.group(1).replace(',', '')), '네이버 금융 (하나은행 고시)'
+          except Exception as e:
+              print('naver finance:', e)
+          if not rate:
+              try:
+                  j = json.loads(get('https://api.stock.naver.com/marketindex/exchange/FX_USDKRW'))
+                  v = (j.get('exchangeInfo') or {}).get('closePrice') or j.get('closePrice')
+                  rate, src = float(str(v).replace(',', '')), '네이버 증권'
+              except Exception as e:
+                  print('naver stock api:', e)
+          if not rate or not (500 < rate < 3000):
+              raise SystemExit('환율을 가져오지 못했어요')
+          kst = datetime.datetime.utcnow() + datetime.timedelta(hours=9)
+          with open('fx.json', 'w', encoding='utf-8') as f:
+              json.dump({'rate': rate, 'src': src, 'updated': kst.strftime('%Y-%m-%d %H:%M KST')}, f, ensure_ascii=False)
+          print('USD/KRW', rate, src)
+          PY
+
+      - name: 바뀌었으면 저장
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add fx.json
+          git diff --cached --quiet || (git commit -m "환율 업데이트 $(TZ=Asia/Seoul date '+%m-%d %H:%M')" && git push)
