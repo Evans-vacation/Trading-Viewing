@@ -84,6 +84,10 @@ input{width:104px;text-transform:uppercase}
 #legend.folded .ind{display:none}
 .band{position:absolute;left:0;z-index:1;background:rgba(126,87,194,.1);pointer-events:none;display:none}
 .divider{position:absolute;left:0;right:var(--side);height:1px;background:var(--line);z-index:2;pointer-events:none;display:none}
+#liqCv{position:absolute;top:0;left:0;z-index:2;pointer-events:none}
+#liqInfo{position:absolute;right:calc(76px + var(--side));top:26px;z-index:3;font-size:11px;line-height:1.5;color:var(--mute);text-align:right;pointer-events:none;display:none;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
+#liqInfo b{color:var(--ink);font-weight:600}
+.tool.liqon{color:#181a20;background:#f0b90b;font-weight:700}
 #status{position:absolute;right:calc(76px + var(--side));top:8px;z-index:3;font-size:11px;color:var(--mute);pointer-events:none}
 #status i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mute);margin-right:5px}
 #status.live i{background:var(--up)}
@@ -174,6 +178,7 @@ input{width:104px;text-transform:uppercase}
     <span class="sep"></span>
     <button class="tool" id="indBtn">ƒx 지표</button>
     <button class="tool hot" id="scanBtn">⌕ 다이버전스 검색</button>
+    <button class="tool" id="liqBtn" title="선물 청산 밀집 구간 추정 (미결제약정 기반)">💥 청산맵</button>
   </div>
   <div id="wrap">
     <div id="chart"></div>
@@ -182,6 +187,8 @@ input{width:104px;text-transform:uppercase}
     <div id="legend" class="lg"></div>
     <div id="rlegend" class="lg"></div>
     <div id="vlegend" class="lg"></div>
+    <canvas id="liqCv"></canvas>
+    <div id="liqInfo"></div>
     <div id="status"><i></i><span>연결 중</span></div>
     <button id="toLive" aria-label="최신 캔들로 이동" title="최신 캔들로 이동">»</button>
     <div id="panel"></div>
@@ -304,6 +311,7 @@ function overlay() {
     if (y1 != null && y2 != null) { band.style.display = 'block'; band.style.top = y1 + 'px'; band.style.height = (y2 - y1) + 'px'; band.style.right = (W + ($('wrap').clientWidth - $('chart').clientWidth)) + 'px'; }
   } else band.style.display = 'none';
   $('toLive').style.top = (H - 40) + 'px';
+  if (typeof drawLiq === 'function') drawLiq();
 }
 new ResizeObserver(() => requestAnimationFrame(overlay)).observe($('wrap'));
 
@@ -350,6 +358,7 @@ function drawIndicators() {
   S.vol.setData(show.vol ? bars.map(volBar) : []);
   updateDivs();
   layout();
+  if (liqOn) { drawLiq(); paintLiqInfo(); }
   if (!hovering) legend();
 }
 let pending = false;
@@ -445,6 +454,113 @@ $('fxBox').onclick = () => {
 };
 setInterval(() => { if (!document.hidden) fetchMcap(symbol).then(paintKrw); }, 300000);
 
+// ── 청산맵 (추정): 미결제약정(OI)이 늘어난 구간 = 새 포지션 진입. 매수/매도 체결 비율로 롱·숏을 나누고
+//    레버리지 10/25/50/100배를 가정해 청산가를 계산. 이후 가격이 그 청산가를 지나갔으면 이미 청산된 것으로 제거.
+let liqOn = load('bc_liq', '0') === '1', LQ = null, liqTimer = null, liqGen = 0, liqLines = [], liqRT = [];
+const LEV = [[10, 0.3], [25, 0.3], [50, 0.25], [100, 0.15]], MMR = 0.005;
+const OI_PERIOD = { '1s': '5m', '1m': '5m', '5m': '5m', '15m': '15m', '1h': '1h', '4h': '4h', '1d': '1d', '1w': '1d', '1M': '1d' };
+async function buildLiq() {
+  const my = ++liqGen, sym = symbol, per = OI_PERIOD[interval] || '1h';
+  if (market !== 'F') { LQ = { err: '청산맵은 선물에서만 볼 수 있어요' }; paintLiqInfo(); drawLiq(); return; }
+  try {
+    const q = `symbol=${sym}&period=${per}&limit=500`;
+    const [oi, tk, kl] = await Promise.all([
+      fetch(`https://fapi.binance.com/futures/data/openInterestHist?${q}`).then(r => r.json()),
+      fetch(`https://fapi.binance.com/futures/data/takerlongshortRatio?${q}`).then(r => r.json()),
+      fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=${per}&limit=500`).then(r => r.json())
+    ]);
+    if (my !== liqGen) return;
+    if (!Array.isArray(oi) || oi.length < 3) throw new Error(oi && oi.msg ? oi.msg : '미결제약정 데이터 없음');
+    const tkMap = new Map((Array.isArray(tk) ? tk : []).map(x => [+x.timestamp, x]));
+    const kMap = new Map((Array.isArray(kl) ? kl : []).map(k => [+k[0], k]));
+    const perMs = { '5m': 3e5, '15m': 9e5, '1h': 36e5, '4h': 144e5, '1d': 864e5 }[per];
+    let pos = []; // {side:'S'|'L', liq, amt(USDT)}
+    for (let i = 1; i < oi.length; i++) {
+      const t = +oi[i].timestamp, o0 = +oi[i - 1].sumOpenInterest, o1 = +oi[i].sumOpenInterest;
+      const k = kMap.get(t - perMs) || kMap.get(t) ; // OI 스냅샷 직전 봉
+      const price = k ? (+k[2] + +k[3] + +k[4]) / 3 : +oi[i].sumOpenInterestValue / o1;
+      const hi = k ? +k[2] : price, lo = k ? +k[3] : price;
+      // 이번 봉에서 가격이 청산가를 지나간 포지션 제거
+      pos = pos.filter(p => p.side === 'S' ? hi < p.liq : lo > p.liq);
+      const d = o1 - o0;
+      if (d > 0) {
+        const tr = tkMap.get(t) || tkMap.get(t - perMs);
+        const bv = tr ? +tr.buyVol : 1, sv = tr ? +tr.sellVol : 1, shortShare = sv / (bv + sv || 1);
+        const notional = d * price;
+        for (const [L, w] of LEV) {
+          pos.push({ side: 'S', liq: price * (1 + 1 / L - MMR), amt: notional * shortShare * w });
+          pos.push({ side: 'L', liq: price * (1 - 1 / L + MMR), amt: notional * (1 - shortShare) * w });
+        }
+      } else if (d < 0 && o0 > 0) { const f = o1 / o0; pos.forEach(p => p.amt *= f); } // 포지션 정리분만큼 비례 감소
+    }
+    // 마지막 OI 이후 실시간 봉 반영
+    const last = bars[bars.length - 1];
+    if (last) pos = pos.filter(p => p.side === 'S' ? last.high < p.liq : last.low > p.liq);
+    LQ = { pos, per, sym, at: Date.now(), from: +oi[0].timestamp };
+  } catch (e) { if (my === liqGen) LQ = { err: '청산 데이터를 불러오지 못했어요 (' + (e.message || e) + ')' }; }
+  if (my === liqGen) { paintLiqInfo(); drawLiq(); }
+}
+function liqBuckets() {
+  if (!LQ || !LQ.pos || !bars.length) return null;
+  const cur = bars[bars.length - 1].close, step = cur * 0.0025, B = new Map();
+  for (const p of LQ.pos) {
+    if (p.side === 'S' ? p.liq <= cur : p.liq >= cur) continue;
+    const k = p.side + Math.round(p.liq / step); const b = B.get(k) || { side: p.side, price: Math.round(p.liq / step) * step, amt: 0 };
+    b.amt += p.amt; B.set(k, b);
+  }
+  return { list: [...B.values()], cur, step };
+}
+function drawLiq() {
+  const cv = $('liqCv'), wrap = $('wrap');
+  if (!liqOn) { liqLines.forEach(l => { try { candle.removePriceLine(l) } catch (e) {} }); liqLines = []; cv.width = 0; cv.style.width = '0px'; return; }
+  const W = $('chart').clientWidth, H = wrap.clientHeight - (chart.timeScale().height() || 28), dpr = window.devicePixelRatio || 1;
+  const PW = chart.priceScale('right').width() || 60, cw = Math.max(0, W - PW);
+  cv.style.width = cw + 'px'; cv.style.height = H + 'px'; cv.width = cw * dpr; cv.height = H * dpr;
+  let g = null; try { g = cv.getContext('2d'); } catch (e) {} if (!g) return; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cw, H);
+  liqLines.forEach(l => { try { candle.removePriceLine(l) } catch (e) {} }); liqLines = [];
+  if (!liqOn) return;
+  const BK = liqBuckets(); if (!BK || !BK.list.length) return;
+  const max = Math.max(...BK.list.map(b => b.amt)), maxW = Math.min(240, cw * 0.28);
+  for (const b of BK.list) {
+    const y1 = candle.priceToCoordinate(b.price + BK.step / 2), y2 = candle.priceToCoordinate(b.price - BK.step / 2);
+    if (y1 == null || y2 == null || y2 < 0 || y1 > H) continue;
+    const w = Math.max(2, b.amt / max * maxW), h = Math.max(2, y2 - y1 - 1);
+    g.fillStyle = b.side === 'S' ? `rgba(240,185,11,${0.25 + 0.6 * b.amt / max})` : `rgba(156,107,255,${0.25 + 0.6 * b.amt / max})`;
+    g.fillRect(cw - w, y1, w, h);
+  }
+  // 위·아래 가장 큰 청산 밀집 구간 2개씩 가격선으로 표시
+  const top = side => BK.list.filter(b => b.side === side).sort((a, c) => c.amt - a.amt).slice(0, 2);
+  for (const b of [...top('S'), ...top('L')]) {
+    liqLines.push(candle.createPriceLine({ price: b.price, color: b.side === 'S' ? '#f0b90b' : '#9c6bff', lineWidth: 1, lineStyle: 2, axisLabelVisible: true,
+      title: `${b.side === 'S' ? '숏청산' : '롱청산'} ≈ $${big(b.amt)} (${((b.price / BK.cur - 1) * 100).toFixed(1)}%)` }));
+  }
+}
+function paintLiqInfo() {
+  const el = $('liqInfo'); el.style.display = liqOn ? 'block' : 'none'; if (!liqOn) return;
+  if (!LQ) { el.innerHTML = '청산맵 계산 중…'; return; }
+  if (LQ.err) { el.innerHTML = LQ.err; return; }
+  const BK = liqBuckets(), sumS = BK ? BK.list.filter(b => b.side === 'S').reduce((s, b) => s + b.amt, 0) : 0, sumL = BK ? BK.list.filter(b => b.side === 'L').reduce((s, b) => s + b.amt, 0) : 0;
+  const cut = Date.now() - 3600e3, rt = liqRT.filter(x => x.t > cut), rs = rt.filter(x => x.side === 'S').reduce((s, x) => s + x.v, 0), rl = rt.filter(x => x.side === 'L').reduce((s, x) => s + x.v, 0);
+  const R = FX.rate || 1450;
+  el.innerHTML = `💥 청산맵 (추정 · OI ${LQ.per} 기준)<br><span style="color:#f0b90b">▲ 위쪽 숏청산 <b>$${big(sumS)}</b> (${krw(sumS * R)})</span><br><span style="color:#9c6bff">▼ 아래쪽 롱청산 <b>$${big(sumL)}</b> (${krw(sumL * R)})</span><br>최근 1시간 실제 청산: 숏 <b>$${big(rs)}</b> · 롱 <b>$${big(rl)}</b>`;
+}
+// 실제 강제청산 실시간 스트림 (BUY 체결 = 숏 청산, SELL 체결 = 롱 청산)
+let liqWs = null;
+function liqStream() {
+  closeWs(liqWs); liqWs = null; liqRT = [];
+  if (!liqOn || market !== 'F') return;
+  const my = gen;
+  liqWs = openWs('F', `/ws/${symbol.toLowerCase()}@forceOrder`, m => {
+    const o = m.o; if (!o) return;
+    liqRT.push({ t: +o.T || Date.now(), side: o.S === 'BUY' ? 'S' : 'L', v: +o.q * +(o.ap || o.p) }); if (liqRT.length > 2000) liqRT.shift();
+    paintLiqInfo();
+  }, () => my === gen && liqOn, s => liqWs = s);
+}
+function liqRefresh() { clearInterval(liqTimer); LQ = null; paintLiqInfo(); drawLiq(); liqStream(); if (liqOn) { buildLiq(); liqTimer = setInterval(buildLiq, 300000); } }
+$('liqBtn').classList.toggle('liqon', liqOn);
+$('liqBtn').onclick = () => { liqOn = !liqOn; save('bc_liq', liqOn ? '1' : '0'); $('liqBtn').classList.toggle('liqon', liqOn); liqRefresh(); };
+chart.timeScale().subscribeVisibleLogicalRangeChange(() => { if (liqOn) requestAnimationFrame(drawLiq); });
+
 async function start() {
   const my = ++gen, alive = () => my === gen, m = market;
   lastTick = null; $('bv').textContent = $('qv').textContent = '-'; $('mc').textContent = '…'; fetchMcap(symbol).then(paintKrw);
@@ -462,6 +578,7 @@ async function start() {
     resetView();
     if (focus && focus.s === symbol && focus.m === m) focusDiv();
     msg('');
+    liqRefresh();
     connectKline();
     ticker(m, alive);
   } catch (e) {
