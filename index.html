@@ -119,7 +119,7 @@ input{width:104px;text-transform:uppercase}
 .sh-opts label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--mute)}
 .sh-opts select{width:100%;height:32px;font-size:12px}
 #scan .o{display:none}
-#scan[data-mode=div] .o-div,#scan[data-mode=vw] .o-vw,#scan[data-mode=gold] .o-gold,#scan[data-mode=eden] .o-eden,#scan[data-mode=cross] .o-cross,#scan[data-mode=penta] .o-penta{display:flex}
+#scan[data-mode=div] .o-div,#scan[data-mode=vw] .o-vw,#scan[data-mode=gold] .o-gold,#scan[data-mode=eden] .o-eden,#scan[data-mode=cross] .o-cross,#scan[data-mode=penta] .o-penta,#scan[data-mode=vol] .o-vol{display:flex}
 .chip{display:inline-block;min-width:18px;padding:0 5px;margin-left:3px;border-radius:3px;font-size:10px;font-weight:700;background:var(--line);color:var(--ink);text-align:center}
 .chip.hot{background:#f0b90b;color:#181a20}
 .sh-run{display:flex;align-items:center;gap:10px;padding:8px 12px}
@@ -195,7 +195,7 @@ input{width:104px;text-transform:uppercase}
     <div id="scan" data-mode="div">
       <div class="sh-head"><b id="scanTitle">RSI 다이버전스 검색</b><button id="scanX" aria-label="닫기">×</button></div>
       <div class="sh-opts">
-        <label>검색 종류<select id="sMode"><option value="div">RSI 다이버전스</option><option value="vw">VWMA100 터치</option><option value="gold">완벽 정배열 + 매집 (goline)</option><option value="eden">EDEN 지지/반전 (hill)</option><option value="cross">50일선 변곡점 (cross)</option><option value="penta">펜타 5단계 (combine)</option></select></label>
+        <label>검색 종류<select id="sMode"><option value="div">RSI 다이버전스</option><option value="vw">VWMA100 터치</option><option value="gold">완벽 정배열 + 매집 (goline)</option><option value="eden">EDEN 지지/반전 (hill)</option><option value="cross">50일선 변곡점 (cross)</option><option value="penta">펜타 5단계 (combine)</option><option value="vol">거래량 폭발</option></select></label>
         <label class="o o-div">유형<select id="sType"><option value="both" selected>둘 다 (하락 + 상승)</option><option value="bear">하락 (가격 고점↑ RSI 고점↓)</option><option value="bull">상승 (가격 저점↓ RSI 저점↑)</option></select></label>
         <label>시간봉<select id="sTf"><option value="15m">15분</option><option value="1h">1시간</option><option value="4h" selected>4시간</option><option value="1d">1일</option></select></label>
         <label>대상<select id="sTop"><option value="50">거래대금 상위 50</option><option value="100" selected>거래대금 상위 100</option><option value="200">거래대금 상위 200</option><option value="9999">전체</option><option value="cur">지금 보는 코인만</option></select></label>
@@ -210,6 +210,10 @@ input{width:104px;text-transform:uppercase}
         <label class="o o-cross">돌파 임박 기준 (50선↔100/200선)<select id="cNear"><option value="3" selected>3% 이내</option><option value="5">5% 이내</option></select></label>
         <label class="o o-penta">표시 단계<select id="pStage"><option value="any" selected>아무 단계나 (단계 많은 순)</option><option value="1">1단계 정석: VWMA 밀착</option><option value="2">2단계 추세: 시장대비 강세</option><option value="3">3단계 반등: 4H RSI 과매도</option><option value="4">4단계 컴바인: 확장 독립선</option><option value="5">5단계 교집합 (1+2+3)</option></select></label>
         <label class="o o-penta">4H RSI 과매도 기준<select id="pRsi"><option value="25" selected>25 이하</option><option value="30">30 이하</option></select></label>
+        <label class="o o-vol">거래량 배수 (직전 20봉 평균 대비)<select id="xMult"><option value="3">3배 이상</option><option value="5" selected>5배 이상</option><option value="10">10배 이상</option><option value="20">20배 이상</option></select></label>
+        <label class="o o-vol">언제 터졌나<select id="xRecent"><option value="1">지금 진행 중인 봉</option><option value="2">최근 2봉 이내</option><option value="3" selected>최근 3봉 이내</option><option value="5">최근 5봉 이내</option></select></label>
+        <label class="o o-vol">캔들 방향<select id="xDir"><option value="up" selected>양봉만 (매수 폭발)</option><option value="down">음봉만 (매도 폭발)</option><option value="all">전체</option></select></label>
+        <label class="o o-vol">가격 위치<select id="xPos"><option value="all" selected>상관없음</option><option value="low">MA200 아래 (바닥권에서 터짐)</option><option value="high">MA200 위 (상승 추세 중)</option></select></label>
         <label class="o o-vw">접근 방향 (5봉 전 위치)<select id="vDir"><option value="all">전체</option><option value="up">아래→위 (저항 테스트)</option><option value="down">위→아래 (지지 테스트)</option></select></label>
       </div>
       <div class="sh-run"><button id="scanGo">검색 시작</button><button id="btGo">백테스트</button><span id="scanInfo"></span></div>
@@ -1002,7 +1006,7 @@ function vwCheck(b, A, i, o) {
 const MODES = {
   div: { name: 'RSI 다이버전스' }, vw: { name: 'VWMA100 터치', tf: '1d' },
   gold: { name: '완벽 정배열 + 매집', tf: '1d' }, eden: { name: 'EDEN 지지/반전', tf: '1d' },
-  cross: { name: '50일선 변곡점', tf: '1d' }, penta: { name: '펜타 5단계', tf: '1d', noBt: true }
+  cross: { name: '50일선 변곡점', tf: '1d' }, penta: { name: '펜타 5단계', tf: '1d', noBt: true }, vol: { name: '거래량 폭발', tf: '1d' }
 };
 // 스테이블코인·법정화폐·래핑 토큰 (가격이 고정되거나 다른 코인을 그대로 따라감)
 const STABLE = /^(USDC|BUSD|DAI|FDUSD|TUSD|TUSDB|USDP|PAX|PYUSD|USDE|SUSDE|USDD|USD0|USDS|SUSDS|USDX|WUSD|XUSD|RLUSD|USD1|USDF|USDG|USDQ|USDR|USDL|BFUSD|LISUSD|FRAX|FXUSD|LUSD|GUSD|SUSD|CUSD|CRVUSD|GHO|DOLA|MIM|UST|EURA|EUR|EURI|AEUR|EURC|EURT|EURS|GBP|AUD|BRL|TRY|JPY|IDRT|BIDR|BVND|UAH|NGN|RUB|ZAR|PLN|RON|ARS|MXN|COP|CZK|WBTC|WETH|WBNB|STETH|WSTETH|BETH|WBETH|BNSOL|CBBTC|BTCB)USDT$/;
@@ -1043,6 +1047,17 @@ const CHECK = {
     if (o.ePat !== 'all' && !(o.ePat === pat || (o.ePat !== '12' && pat === '12'))) return null;
     return { pat, maGap: gap * 100, vwDist: (x.close / w - 1) * 100, boost: X.v20[i] > 0 ? x.volume / X.v20[i] * 100 : 0, label: pat === '12' ? '①+②' : pat === '1' ? '①지지' : '②반전' };
   },
+  // 거래량 폭발: 이 봉 거래량 ÷ 직전 20봉 평균 거래량 ≥ 배수, 캔들 방향, MA200 위치
+  vol(b, X, i, o) {
+    if (i < 21) return null;
+    const x = b[i], avg = X.v20[i - 1]; if (!avg || avg <= 0) return null;
+    const mult = x.volume / avg; if (mult < o.xMult) return null;
+    const up = x.close >= x.open; if ((o.xDir === 'up' && !up) || (o.xDir === 'down' && up)) return null;
+    const t = X.ma200[i];
+    if (o.xPos === 'low' && !(t && x.close < t)) return null;
+    if (o.xPos === 'high' && !(t && x.close > t)) return null;
+    return { mult, chgBar: (x.close / x.open - 1) * 100, quote: x.quote, t200: t ? (x.close / t - 1) * 100 : null, label: `VOL ${mult >= 10 ? Math.round(mult) : mult.toFixed(1)}x` };
+  },
   // cross.py: 50선이 10봉 전→3봉 전 하락 후 다시 상승 + 아직 100/200 아래 + 3% 이내 근접 + 가격 > 50선
   cross(b, X, i, o) {
     if (i < 34) return null;
@@ -1053,7 +1068,7 @@ const CHECK = {
     return { g100: g100 * 100, g200: g200 * 100, acc: accScore(b, X, i), vwGap: X.vw[i] ? (c / X.vw[i] - 1) * 100 : null, label: '변곡점' };
   }
 };
-function modeOpts() { return { gAcc: +$('gAcc').value, ePat: $('ePat').value, cNear: +$('cNear').value / 100, pStage: $('pStage').value, pRsi: +$('pRsi').value }; }
+function modeOpts() { return { xMult: +$('xMult').value, xRecent: +$('xRecent').value, xDir: $('xDir').value, xPos: $('xPos').value, gAcc: +$('gAcc').value, ePat: $('ePat').value, cNear: +$('cNear').value / 100, pStage: $('pStage').value, pRsi: +$('pRsi').value }; }
 // combine_ver3.py: 시장 기준 = BTC/ETH/스테이블 제외 거래대금 상위 40개 알트의 평균 (VWMA100 비율, 3봉 수익률)
 async function pentaBench(m, tf, tickers) {
   const alts = tickers.filter(t => /USDT$/.test(t.symbol) && !/^(BTC|ETH)USDT$/.test(t.symbol) && !isStable(t.symbol) && +t.quoteVolume > 0 && Date.now() - t.closeTime < 6 * 3600e3)
@@ -1112,7 +1127,7 @@ function scanLabel() {
 }
 $('sTf').addEventListener('change', scanLabel);
 $('sMode').addEventListener('change', () => { const M = MODES[mode()]; $('sTf').value = M.tf || '4h'; results = []; $('scanList').innerHTML = '<div class="empty">조건을 고르고 <b>검색 시작</b> 또는 <b>백테스트</b>를 누르세요.</div>'; scanLabel(); });
-['sType', 'sTh', 'sDiff', 'sGap', 'sMode', 'vBand', 'vGap', 'vDir', 'gAcc', 'ePat', 'cNear'].forEach(id => $(id).addEventListener('change', () => { scanLabel(); updateDivs(true); }));
+['sType', 'sTh', 'sDiff', 'sGap', 'sMode', 'vBand', 'vGap', 'vDir', 'gAcc', 'ePat', 'cNear', 'xMult', 'xDir', 'xPos'].forEach(id => $(id).addEventListener('change', () => { scanLabel(); updateDivs(true); }));
 $('btGo').onclick = () => { if ($('btGo').classList.contains('stop')) { scanGen++; scanDone('중지됨'); } else runBacktest(); };
 $('scanGo').onclick = () => { if ($('scanGo').classList.contains('stop')) { scanGen++; scanDone('중지됨'); } else runScan(); };
 function scanDone(t) { $('scanGo').classList.remove('stop'); $('scanGo').textContent = '검색 시작'; $('btGo').classList.remove('stop'); $('btGo').textContent = '백테스트'; $('scanGo').disabled = false; $('btGo').disabled = !!MODES[mode()].noBt || (mode() === 'div' && $('sType').value === 'both'); if (t) $('scanInfo').textContent = t; }
@@ -1150,6 +1165,14 @@ async function runScan() {
             results.push({ kind: 'vw', s: t.symbol, m, tf, ...x, rs: rr == null || btcRet == null ? null : rr - btcRet, price: b[L].close, t2: b[L].time, chg: +t.priceChangePercent, qv: +t.quoteVolume });
             renderResults(m, tf);
           }
+          done++;
+          if (my === scanGen) { $('scanBar').style.width = (done / list.length * 100) + '%'; $('scanInfo').textContent = `${done}/${list.length} 검사 · ${results.length}개 발견`; }
+          await sleep(60); continue;
+        }
+        if (md === 'vol') {
+          const b = k.map(toBar), X = indArrays(b), n = b.length; let hit = null;
+          for (let i = n - 1; i >= Math.max(21, n - mo.xRecent); i--) { const res = CHECK.vol(b, X, i, mo); if (res && (!hit || res.mult > hit.mult)) hit = { ...res, i }; } // 최근 봉 중 가장 크게 터진 봉
+          if (hit && my === scanGen) { results.push({ kind: 'vol', s: t.symbol, m, tf, ...hit, ago: n - 1 - hit.i, price: b[n - 1].close, t2: b[hit.i].time, chg: +t.priceChangePercent, qv: +t.quoteVolume }); renderResults(m, tf); }
           done++;
           if (my === scanGen) { $('scanBar').style.width = (done / list.length * 100) + '%'; $('scanInfo').textContent = `${done}/${list.length} 검사 · ${results.length}개 발견`; }
           await sleep(60); continue;
@@ -1295,6 +1318,18 @@ function renderResults(m, tf) {
   const box = $('scanList');
   if (!results.length) { box.innerHTML = '<div class="empty">아직 찾은 종목이 없어요.</div>'; return; }
   const K = results[0].kind;
+  if (K === 'vol') {
+    results.sort((a, b) => b.mult - a.mult);
+    box.innerHTML = `<div style="color:var(--mute);font-size:11px;padding:2px 8px 6px;line-height:1.5">직전 20봉 평균 거래량 대비 몇 배 터졌는지 · 배수 큰 순 · 진행 중인 봉 포함</div>` + results.map((x, i) => {
+      const cb = x.chgBar >= 0 ? 'var(--up)' : 'var(--down)';
+      return `<button class="res${focus && focus.s === x.s && focus.t2 === x.t2 ? ' on' : ''}" data-r="${i}">
+        <span class="n">${x.s.replace(/USDT$/, '')}<span class="chip hot">${x.mult >= 10 ? Math.round(x.mult) : x.mult.toFixed(1)}배</span></span>
+        <span class="a" style="color:${x.chg >= 0 ? 'var(--up)' : 'var(--down)'}">24h ${x.chg >= 0 ? '+' : ''}${x.chg.toFixed(2)}%</span>
+        <span class="d">${x.ago === 0 ? '<b style="color:#f0b90b">진행 중인 봉</b>' : x.ago + '봉 전'} · 그 봉 <b style="color:${cb}">${pc(x.chgBar)}</b> · 그 봉 거래대금 <b style="color:var(--ink)">${krw(x.quote * (FX.rate || 1450))}</b>${x.t200 == null ? '' : ` · MA200 대비 ${pc(x.t200)}`}</span>
+      </button>`;
+    }).join('');
+    return;
+  }
   if (['gold', 'eden', 'cross', 'penta'].includes(K)) {
     const f2 = v => v == null || isNaN(v) ? '-' : pc(v);
     const row = (x, i, body, tag) => `<button class="res${focus && focus.s === x.s && focus.t2 === x.t2 ? ' on' : ''}" data-r="${i}">
@@ -1360,7 +1395,7 @@ $('scanList').onclick = e => {
   const x = results[+b.dataset.r];
   if (x.kind && x.kind !== 'div') {
     focus = { s: x.s, m: x.m, t2: x.t2, type: 'vw', label: x.kind === 'vw' ? 'VWMA 터치' : x.label };
-    let ch = false; for (const k of ['vwma', '200', ...(['gold', 'cross', 'eden'].includes(x.kind) ? ['50', '100'] : [])]) if (!show[k]) { show[k] = true; ch = true; }
+    let ch = false; for (const k of ['vwma', '200', ...(['gold', 'cross', 'eden'].includes(x.kind) ? ['50', '100'] : []), ...(x.kind === 'vol' ? ['vol'] : [])]) if (!show[k]) { show[k] = true; ch = true; }
     if (ch) { save('bc_show4', JSON.stringify(show)); syncEyes(); }
   } else {
     focus = { s: x.s, m: x.m, t1: x.t1, t2: x.t2, type: x.type };
