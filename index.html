@@ -534,7 +534,7 @@ function drawLiq() {
     const y1 = candle.priceToCoordinate(b.price + BK.step / 2), y2 = candle.priceToCoordinate(b.price - BK.step / 2);
     if (y1 == null || y2 == null || y2 < 0 || y1 > H) continue;
     const w = Math.max(2, b.amt / max * maxW), h = Math.max(2, y2 - y1 - 1);
-    g.fillStyle = b.side === 'S' ? `rgba(240,185,11,${0.25 + 0.6 * b.amt / max})` : `rgba(156,107,255,${0.25 + 0.6 * b.amt / max})`;
+    g.fillStyle = b.side === 'S' ? `rgba(240,185,11,${0.12 + 0.33 * b.amt / max})` : `rgba(156,107,255,${0.12 + 0.33 * b.amt / max})`;
     g.fillRect(cw - w, y1, w, h);
   }
   // 위·아래 가장 큰 청산 밀집 구간 2개씩 (서로 2% 이상 떨어진 구간만) → 점선 + 겹치지 않게 정렬한 라벨
@@ -544,22 +544,20 @@ function drawLiq() {
   g.font = `600 ${fs}px -apple-system,"Segoe UI","Apple SD Gothic Neo","Noto Sans KR",sans-serif`; g.textBaseline = 'middle';
   const labs = [];
   for (const b of picks) {
-    liqLines.push(candle.createPriceLine({ price: b.price, color: b.side === 'S' ? '#f0b90b' : '#9c6bff', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' }));
+    liqLines.push(candle.createPriceLine({ price: b.price, color: b.side === 'S' ? 'rgba(240,185,11,.35)' : 'rgba(156,107,255,.35)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' }));
     const y = candle.priceToCoordinate(b.price); if (y == null || y < 0 || y > H) continue;
     const d = decimals(b.price);
-    labs.push({ y, side: b.side, text: `${b.side === 'S' ? '▲ 숏청산' : '▼ 롱청산'} ${fmt(b.price, d)}  ·  $${big(b.amt)}  (${((b.price / BK.cur - 1) * 100 >= 0 ? '+' : '')}${((b.price / BK.cur - 1) * 100).toFixed(1)}%)` });
+    labs.push({ y, side: b.side, text: `${b.side === 'S' ? '▲ 숏청산' : '▼ 롱청산'} ${fmt(b.price, d)}  $${big(b.amt)}  ${((b.price / BK.cur - 1) * 100 >= 0 ? '+' : '')}${((b.price / BK.cur - 1) * 100).toFixed(1)}%` });
   }
   // 위에서부터 겹치면 아래로 밀어냄
   labs.sort((a, c) => a.y - c.y);
   for (let i = 0; i < labs.length; i++) { labs[i].ly = Math.max(lh / 2 + 2, labs[i].y); if (i && labs[i].ly < labs[i - 1].ly + lh + 2) labs[i].ly = labs[i - 1].ly + lh + 2; }
   for (let i = labs.length - 1; i >= 0; i--) { if (labs[i].ly > H - lh / 2 - 2) labs[i].ly = H - lh / 2 - 2; if (i < labs.length - 1 && labs[i].ly > labs[i + 1].ly - lh - 2) labs[i].ly = labs[i + 1].ly - lh - 2; }
-  const xr = cw - maxW - 12;
   for (const L of labs) {
-    const tw = g.measureText(L.text).width + 16, x = Math.max(4, xr - tw), col = L.side === 'S' ? '#f0b90b' : '#9c6bff';
-    if (Math.abs(L.ly - L.y) > 2) { g.strokeStyle = col; g.lineWidth = 1; g.beginPath(); g.moveTo(x + tw, L.ly); g.lineTo(x + tw + 8, L.y); g.stroke(); }
-    g.fillStyle = 'rgba(22,26,37,.92)'; g.fillRect(x, L.ly - lh / 2, tw, lh);
-    g.fillStyle = col; g.fillRect(x, L.ly - lh / 2, 3, lh);
-    g.fillStyle = '#eaecef'; g.fillText(L.text, x + 9, L.ly + 1);
+    const tw = g.measureText(L.text).width + 18, x = Math.max(4, cw - tw - 4), col = L.side === 'S' ? '#f0b90b' : '#b392ff';
+    g.fillStyle = 'rgba(16,19,28,.96)'; g.fillRect(x, L.ly - lh / 2, tw, lh);
+    g.strokeStyle = col; g.lineWidth = 1; g.strokeRect(x + 0.5, L.ly - lh / 2 + 0.5, tw - 1, lh - 1);
+    g.fillStyle = col; g.fillText(L.text, x + 9, L.ly + 1);
   }
   // 요약 박스는 가격 영역 왼쪽 아래 (RSI 칸 바로 위)
   const box = $('liqInfo'); const paneBottom = M.rsi ? H * (M.rsi.top - 0.035) : M.vol ? H * (M.vol.top - 0.03) : H;
