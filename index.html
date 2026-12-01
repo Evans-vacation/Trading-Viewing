@@ -85,7 +85,7 @@ input{width:104px;text-transform:uppercase}
 .band{position:absolute;left:0;z-index:1;background:rgba(126,87,194,.1);pointer-events:none;display:none}
 .divider{position:absolute;left:0;right:var(--side);height:1px;background:var(--line);z-index:2;pointer-events:none;display:none}
 #liqCv{position:absolute;top:0;left:0;z-index:2;pointer-events:none}
-#liqInfo{position:absolute;right:calc(76px + var(--side));top:26px;z-index:3;font-size:11px;line-height:1.5;color:var(--mute);text-align:right;pointer-events:none;display:none;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
+#liqInfo{position:absolute;left:8px;z-index:3;font-size:12px;line-height:1.55;color:var(--mute);pointer-events:none;display:none;background:rgba(22,26,37,.88);border:1px solid var(--line);border-radius:6px;padding:6px 9px}
 #liqInfo b{color:var(--ink);font-weight:600}
 .tool.liqon{color:#181a20;background:#f0b90b;font-weight:700}
 #status{position:absolute;right:calc(76px + var(--side));top:8px;z-index:3;font-size:11px;color:var(--mute);pointer-events:none}
@@ -114,6 +114,10 @@ input{width:104px;text-transform:uppercase}
 #scan.show{display:flex}
 .sh-head{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 4px 12px}
 .sh-head b{font-size:14px}
+.sh-tabs{display:flex;gap:6px;padding:4px 12px 6px}
+.sh-tabs button{flex:1;height:38px;border-radius:6px;font-size:13px;font-weight:600;color:var(--mute);background:var(--bg);border:1px solid var(--line)}
+.sh-tabs button.on{color:#181a20;background:#f0b90b;border-color:#f0b90b}
+#scan[data-mode=vol] .o-main{display:none}
 #scanX{width:36px;height:36px;font-size:20px;color:var(--mute)}
 .sh-opts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 8px;padding:4px 12px}
 .sh-opts label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--mute)}
@@ -194,8 +198,9 @@ input{width:104px;text-transform:uppercase}
     <div id="panel"></div>
     <div id="scan" data-mode="div">
       <div class="sh-head"><b id="scanTitle">RSI 다이버전스 검색</b><button id="scanX" aria-label="닫기">×</button></div>
+      <div class="sh-tabs"><button type="button" data-tab="main">📈 다이버전스·패턴</button><button type="button" data-tab="vol">🔥 거래량 폭발</button></div>
       <div class="sh-opts">
-        <label>검색 종류<select id="sMode"><option value="div">RSI 다이버전스</option><option value="vw">VWMA100 터치</option><option value="gold">완벽 정배열 + 매집 (goline)</option><option value="eden">EDEN 지지/반전 (hill)</option><option value="cross">50일선 변곡점 (cross)</option><option value="penta">펜타 5단계 (combine)</option><option value="vol">거래량 폭발</option></select></label>
+        <label class="o-main">검색 종류<select id="sMode"><option value="div">RSI 다이버전스</option><option value="vw">VWMA100 터치</option><option value="gold">완벽 정배열 + 매집 (goline)</option><option value="eden">EDEN 지지/반전 (hill)</option><option value="cross">50일선 변곡점 (cross)</option><option value="penta">펜타 5단계 (combine)</option></select></label>
         <label class="o o-div">유형<select id="sType"><option value="both" selected>둘 다 (하락 + 상승)</option><option value="bear">하락 (가격 고점↑ RSI 고점↓)</option><option value="bull">상승 (가격 저점↓ RSI 저점↑)</option></select></label>
         <label>시간봉<select id="sTf"><option value="15m">15분</option><option value="1h">1시간</option><option value="4h" selected>4시간</option><option value="1d">1일</option></select></label>
         <label>대상<select id="sTop"><option value="50">거래대금 상위 50</option><option value="100" selected>거래대금 상위 100</option><option value="200">거래대금 상위 200</option><option value="9999">전체</option><option value="cur">지금 보는 코인만</option></select></label>
@@ -532,12 +537,33 @@ function drawLiq() {
     g.fillStyle = b.side === 'S' ? `rgba(240,185,11,${0.25 + 0.6 * b.amt / max})` : `rgba(156,107,255,${0.25 + 0.6 * b.amt / max})`;
     g.fillRect(cw - w, y1, w, h);
   }
-  // 위·아래 가장 큰 청산 밀집 구간 2개씩 가격선으로 표시
-  const top = side => BK.list.filter(b => b.side === side).sort((a, c) => c.amt - a.amt).slice(0, 2);
-  for (const b of [...top('S'), ...top('L')]) {
-    liqLines.push(candle.createPriceLine({ price: b.price, color: b.side === 'S' ? '#f0b90b' : '#9c6bff', lineWidth: 1, lineStyle: 2, axisLabelVisible: true,
-      title: `${b.side === 'S' ? '숏청산' : '롱청산'} ≈ $${big(b.amt)} (${((b.price / BK.cur - 1) * 100).toFixed(1)}%)` }));
+  // 위·아래 가장 큰 청산 밀집 구간 2개씩 (서로 2% 이상 떨어진 구간만) → 점선 + 겹치지 않게 정렬한 라벨
+  const top = side => { const out = []; for (const b of BK.list.filter(x => x.side === side).sort((a, c) => c.amt - a.amt)) { if (out.every(o => Math.abs(o.price / b.price - 1) > 0.02)) out.push(b); if (out.length === 2) break; } return out; };
+  const picks = [...top('S'), ...top('L')];
+  const fs = Math.max(11, (FS[fsIdx] ? FS[fsIdx].st : 14) - 2), lh = fs + 10;
+  g.font = `600 ${fs}px -apple-system,"Segoe UI","Apple SD Gothic Neo","Noto Sans KR",sans-serif`; g.textBaseline = 'middle';
+  const labs = [];
+  for (const b of picks) {
+    liqLines.push(candle.createPriceLine({ price: b.price, color: b.side === 'S' ? '#f0b90b' : '#9c6bff', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' }));
+    const y = candle.priceToCoordinate(b.price); if (y == null || y < 0 || y > H) continue;
+    const d = decimals(b.price);
+    labs.push({ y, side: b.side, text: `${b.side === 'S' ? '▲ 숏청산' : '▼ 롱청산'} ${fmt(b.price, d)}  ·  $${big(b.amt)}  (${((b.price / BK.cur - 1) * 100 >= 0 ? '+' : '')}${((b.price / BK.cur - 1) * 100).toFixed(1)}%)` });
   }
+  // 위에서부터 겹치면 아래로 밀어냄
+  labs.sort((a, c) => a.y - c.y);
+  for (let i = 0; i < labs.length; i++) { labs[i].ly = Math.max(lh / 2 + 2, labs[i].y); if (i && labs[i].ly < labs[i - 1].ly + lh + 2) labs[i].ly = labs[i - 1].ly + lh + 2; }
+  for (let i = labs.length - 1; i >= 0; i--) { if (labs[i].ly > H - lh / 2 - 2) labs[i].ly = H - lh / 2 - 2; if (i < labs.length - 1 && labs[i].ly > labs[i + 1].ly - lh - 2) labs[i].ly = labs[i + 1].ly - lh - 2; }
+  const xr = cw - maxW - 12;
+  for (const L of labs) {
+    const tw = g.measureText(L.text).width + 16, x = Math.max(4, xr - tw), col = L.side === 'S' ? '#f0b90b' : '#9c6bff';
+    if (Math.abs(L.ly - L.y) > 2) { g.strokeStyle = col; g.lineWidth = 1; g.beginPath(); g.moveTo(x + tw, L.ly); g.lineTo(x + tw + 8, L.y); g.stroke(); }
+    g.fillStyle = 'rgba(22,26,37,.92)'; g.fillRect(x, L.ly - lh / 2, tw, lh);
+    g.fillStyle = col; g.fillRect(x, L.ly - lh / 2, 3, lh);
+    g.fillStyle = '#eaecef'; g.fillText(L.text, x + 9, L.ly + 1);
+  }
+  // 요약 박스는 가격 영역 왼쪽 아래 (RSI 칸 바로 위)
+  const box = $('liqInfo'); const paneBottom = M.rsi ? H * (M.rsi.top - 0.035) : M.vol ? H * (M.vol.top - 0.03) : H;
+  box.style.top = Math.max(60, paneBottom - box.offsetHeight - 8) + 'px';
 }
 function paintLiqInfo() {
   const el = $('liqInfo'); el.style.display = liqOn ? 'block' : 'none'; if (!liqOn) return;
@@ -904,7 +930,7 @@ function updateDivs(force) {
         if (res && !prev) { cnt++; sm.push({ time: b[i].time, position: 'belowBar', color: '#f0b90b', shape: 'arrowUp', text: md === 'vw' ? 'VWMA' : res.label }); }
         prev = !!res; if (i === b.length - 1) nowRes = res;
       }
-      marks.push(...sm.slice(-30));
+      marks.push(...sm.slice(-30).filter(m => m.time !== vwMark)); // 검색 결과로 연 봉과 같은 자리는 한 번만
       sigInfo = ` · ${MODES[md].name} ${cnt}회${nowRes ? ' · 지금 충족 ✔' : ''}`;
     }
   }
@@ -980,7 +1006,18 @@ function focusDiv() {
 }
 
 // ── VWMA100 터치 (Python vwma100.py 로직)
-const mode = () => $('sMode').value;
+let scanTab = load('bc_scantab', 'main') === 'vol' ? 'vol' : 'main';
+const mode = () => scanTab === 'vol' ? 'vol' : $('sMode').value;
+function setScanTab(t) {
+  scanTab = t; save('bc_scantab', t);
+  document.querySelectorAll('.sh-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $('sTf').value = MODES[mode()].tf || '4h'; results = [];
+  $('scanList').innerHTML = t === 'vol'
+    ? '<div class="empty">평소보다 거래량이 몇 배 터진 코인을 찾아요.<br>조건을 고르고 <b>검색 시작</b>을 누르세요.</div>'
+    : '<div class="empty">검색 종류와 조건을 고르고 <b>검색 시작</b> 또는 <b>백테스트</b>를 누르세요.</div>';
+  scanLabel(); updateDivs(true);
+}
+document.querySelectorAll('.sh-tabs button').forEach(b => b.onclick = () => setScanTab(b.dataset.tab));
 function vwOpts() { return { band: +$('vBand').value / 100, gap: 1 + +$('vGap').value / 100, dir: $('vDir').value }; }
 function vwArrays(b) {
   const n = b.length, vw = new Array(n).fill(null), ma = new Array(n).fill(null);
@@ -1532,6 +1569,7 @@ $('mkt').onclick = e => {
 document.querySelectorAll('.tf').forEach(b => b.onclick = () => { interval = b.dataset.i; save('bc_int', interval); start(); });
 if (market === 'F' && interval === '1s') interval = '1m';
 
+setScanTab(scanTab);
 syncEyes();
 start();
 favStream();
