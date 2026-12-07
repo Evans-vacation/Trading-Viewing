@@ -378,7 +378,8 @@ function drawIndicators() {
 let pending = false;
 const drawSoon = () => { if (pending) return; pending = true; setTimeout(() => { pending = false; drawIndicators(); }, 400); };
 function setPrecision() {
-  const d = decimals(bars.length ? bars[bars.length - 1].close : 1), f = { type: 'price', precision: d, minMove: 1 / 10 ** d };
+  // 가격축이 RSI·거래량 칸까지 이어져서 생기는 0 이하 숫자는 표시하지 않음
+  const d = decimals(bars.length ? bars[bars.length - 1].close : 1), f = { type: 'custom', minMove: 1 / 10 ** d, formatter: p => p <= 0 ? '' : p.toFixed(d) };
   [candle, S[7], S[25], S[50], S[100], S[200], S.vwma, S.bbU, S.bbM, S.bbL].forEach(s => s.applyOptions({ priceFormat: f }));
 }
 
@@ -828,8 +829,16 @@ function legend(i) {
   $('lvrsi').textContent = r == null ? '-' : r.toFixed(2);
   $('lvrsiT').textContent = r == null ? '' : r >= 70 ? '과매수' : r <= 30 ? '과매도' : '';
   $('lvvol').textContent = big(b.volume); $('lvvol').style.color = col;
-  $('lvq').textContent = `${big(b.quote)} USDT`;
+  $('lvq').textContent = `${big(b.quote)} USDT (${krw(b.quote * (FX.rate || 1450))})`;
 }
+// 마우스가 가격 칸 아래(RSI·거래량 칸)에 있으면 오른쪽 가격 라벨 숨기기
+let hLab = true;
+chart.subscribeCrosshairMove(p => {
+  const y = p && p.point ? p.point.y : null, H = $('wrap').clientHeight - (chart.timeScale().height() || 28);
+  const mainBottom = H * (1 - ((M.main && M.main.bottom) || 0) + 0.02);
+  const want = y == null || y <= mainBottom;
+  if (want !== hLab) { hLab = want; chart.applyOptions({ crosshair: { horzLine: { labelVisible: want } } }); }
+});
 chart.subscribeCrosshairMove(p => {
   if (!p || p.time == null) { hovering = false; legend(); return; }
   const i = bars.findIndex(x => x.time === p.time);
