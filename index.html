@@ -441,9 +441,12 @@ async function klinesC(m, sym, tf, limit) {
   const key = `${m}|${sym}|${tf}|${limit}`, c = kCache.get(key);
   if (c && Date.now() - c.t < 120000) return c.d;
   const d = await api(m, `/klines?symbol=${sym}&interval=${tf}&limit=${limit}`, true); // 낮은 우선순위
-  kCache.set(key, { t: Date.now(), d }); if (kCache.size > 3000) kCache.delete(kCache.keys().next().value);
+  kCache.set(key, { t: Date.now(), d });
+  while (kCache.size > 600) kCache.delete(kCache.keys().next().value); // 최대 600개
   return d;
 }
+// 2분 지난 캐시는 1분마다 비워서 메모리가 쌓이지 않게
+setInterval(() => { const cut = Date.now() - 120000; for (const [k, v] of kCache) if (v.t < cut) kCache.delete(k); }, 60000);
 function openWs(m, path, onmsg, alive, set, i = 0, onopen) {
   const urls = MARKETS[m].ws, s = new WebSocket(urls[i % urls.length] + path);
   s.onopen = onopen || null;
