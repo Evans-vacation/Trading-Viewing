@@ -265,6 +265,11 @@ const PANES = [{ k: 'rsi', name: 'RSI 14', color: '#f0a03c' }, { k: 'vol', name:
 
 let market = load('bc_mkt', 'F'), symbol = load('bc_sym', 'BTCUSDT'), interval = load('bc_int', '1m');
 if (!MARKETS[market]) market = 'F';
+// 주소로 바로 열기: ?s=RIVERUSDT&m=F&tf=1d (텔레그램 알림 링크용)
+try {
+  const qp = new URLSearchParams(location.search), qs = (qp.get('s') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (qs) { symbol = qs; if (MARKETS[qp.get('m')]) market = qp.get('m'); if (/^(1s|1m|5m|15m|1h|4h|1d|1w|1M)$/.test(qp.get('tf') || '')) interval = qp.get('tf'); }
+} catch (e) {}
 let bars = [], ind = {}, ws = null, tickerWs = null, loadingMore = false, noMore = false, gen = 0;
 const restIdx = { S: 0, F: 0 };
 const show = Object.assign({ 7: false, 25: true, 50: true, 100: true, 200: true, vwma: true, bb: false, div: true, rsi: true, vol: true }, json('bc_show4', {}));
@@ -378,17 +383,65 @@ function setPrecision() {
 }
 
 // ── 네트워크
-async function api(m, path) {
+// ── 바이낸스 요청 한도 지키기
+// 바이낸스는 IP당 1분 가중치 한도(선물 2400, 현물 6000)를 넘으면 429로 막고, 계속 넘기면 418로 IP를 일시 차단해요.
+// 요청마다 가중치를 계산해서 1분에 한도의 절반만 쓰도록 자동으로 쉬어 가요.
+// 검색·백테스트는 BUDGET까지만, 차트 자체 요청(코인 열기·동기화)은 PRIO까지 써서 검색 중에도 기다리지 않음
+const BUDGET = { F: 1100, S: 2800 }, PRIO = { F: 1700, S: 4200 }, wlog = { F: [], S: [] }, pauseUntil = { F: 0, S: 0 }, banUntil = { F: 0, S: 0 };
+const cache24 = {};
+function reqWeight(m, path) {
+  const lim = +((path.match(/limit=(\d+)/) || [0, 500])[1]);
+  if (path.startsWith('/klines')) return m === 'F' ? (lim < 100 ? 1 : lim < 500 ? 2 : lim <= 1000 ? 5 : 10) : 2;
+  if (path.startsWith('/ticker/24hr')) return /symbol=/.test(path) ? (m === 'F' ? 1 : 2) : /symbols=/.test(path) ? 40 : (m === 'F' ? 40 : 80);
+  return 1;
+}
+let throttleNote = null; // 검색 중이면 대기 안내를 보여줄 함수
+async function takeBudget(m, w, low) {
+  for (;;) {
+    const now = Date.now();
+    if (banUntil[m] > now) throw new Error(`바이낸스가 이 IP를 잠시 차단했어요. 약 ${Math.ceil((banUntil[m] - now) / 60000)}분 뒤 풀려요 (HTTP 418)`);
+    if (pauseUntil[m] > now) { low && throttleNote && throttleNote(Math.ceil((pauseUntil[m] - now) / 1000)); await sleep(Math.min(5000, pauseUntil[m] - now)); continue; }
+    const L = wlog[m]; while (L.length && L[0].t < now - 60000) L.shift();
+    const used = L.reduce((a, x) => a + x.w, 0);
+    if (used + w <= (low ? BUDGET[m] : PRIO[m])) { L.push({ t: now, w }); return; }
+    const wait = L[0].t + 60000 - now + 50;
+    low && throttleNote && throttleNote(Math.ceil(wait / 1000));
+    await sleep(Math.min(wait, 5000));
+  }
+}
+async function api(m, path, low) {
+  // 전체 시세(24hr 전체)는 가중치가 커서 30초 동안 재사용
+  if (path === '/ticker/24hr') { const c = cache24[m]; if (c && Date.now() - c.t < 30000) return c.d; }
   const mk = MARKETS[m]; let err;
-  for (let t = 0; t < mk.rest.length; t++) {
-    const idx = (restIdx[m] + t) % mk.rest.length;
-    try {
-      const r = await fetch(mk.rest[idx] + mk.pre + path);
-      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.msg || ('HTTP ' + r.status)); }
-      restIdx[m] = idx; return await r.json();
-    } catch (e) { err = e; if (/Invalid symbol/i.test(e.message)) break; }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await takeBudget(m, reqWeight(m, path), low);
+    for (let t = 0; t < mk.rest.length; t++) {
+      const idx = (restIdx[m] + t) % mk.rest.length;
+      try {
+        const r = await fetch(mk.rest[idx] + mk.pre + path);
+        if (r.status === 429 || r.status === 418) {
+          const ra = +(r.headers.get('Retry-After') || 0);
+          if (r.status === 418) { banUntil[m] = Date.now() + (ra || 300) * 1000; throw new Error(`바이낸스가 이 IP를 잠시 차단했어요. 약 ${Math.ceil((ra || 300) / 60)}분 뒤 풀려요 (HTTP 418)`); }
+          pauseUntil[m] = Date.now() + (ra || 60) * 1000; err = new Error('HTTP 429'); break; // 1분 쉬고 한 번 더
+        }
+        if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.msg || ('HTTP ' + r.status)); }
+        restIdx[m] = idx; const d = await r.json();
+        if (path === '/ticker/24hr') cache24[m] = { t: Date.now(), d };
+        return d;
+      } catch (e) { err = e; if (/Invalid symbol|418/i.test(e.message)) throw e; }
+    }
+    if (!(err && /429/.test(err.message))) break;
   }
   throw err;
+}
+// 검색·백테스트용 캔들 캐시 (같은 조건으로 다시 검색하면 2분 동안은 바이낸스에 다시 묻지 않음)
+const kCache = new Map();
+async function klinesC(m, sym, tf, limit) {
+  const key = `${m}|${sym}|${tf}|${limit}`, c = kCache.get(key);
+  if (c && Date.now() - c.t < 120000) return c.d;
+  const d = await api(m, `/klines?symbol=${sym}&interval=${tf}&limit=${limit}`, true); // 낮은 우선순위
+  kCache.set(key, { t: Date.now(), d }); if (kCache.size > 3000) kCache.delete(kCache.keys().next().value);
+  return d;
 }
 function openWs(m, path, onmsg, alive, set, i = 0, onopen) {
   const urls = MARKETS[m].ws, s = new WebSocket(urls[i % urls.length] + path);
@@ -1191,7 +1244,7 @@ async function runScan() {
     while (idx < list.length && my === scanGen) {
       const t = list[idx++];
       try {
-        const k = await api(m, `/klines?symbol=${t.symbol}&interval=${tf}&limit=300`);
+        const k = await klinesC(m, t.symbol, tf, md === 'vol' ? 60 : 300); // 거래량 폭발은 최근 60봉이면 충분 (가중치 1)
         if (o.top !== 'cur' && isFlat(k.map(toBar))) { done++; continue; }
         if (md === 'vw') {
           const b = k.map(toBar).slice(0, -1), A = vwArrays(b), L = b.length - 1, x = L >= 0 ? vwCheck(b, A, L, vo) : null;
@@ -1229,13 +1282,15 @@ async function runScan() {
             gap: x.i2 - x.i1, t1: b[x.i1].time, t2: b[x.i2].time, chg: +t.priceChangePercent, qv: +t.quoteVolume });
           renderResults(m, tf);
         }
-      } catch (e) { err++; lastErr = e.message; if (/429|418/.test(e.message)) { scanGen++; scanDone('요청 한도 초과, 1분 뒤 다시 시도해 주세요'); return; } }
+      } catch (e) { err++; lastErr = e.message; if (/418/.test(e.message)) { scanGen++; throttleNote = null; scanDone(e.message); return; } }
       done++;
       if (my === scanGen) { $('scanBar').style.width = (done / list.length * 100) + '%'; $('scanInfo').textContent = `${done}/${list.length} 검사 · ${results.length}개 발견`; }
       await sleep(60);
     }
   };
-  await Promise.all(Array.from({ length: 6 }, worker));
+  throttleNote = sec => { if (my === scanGen) $('scanInfo').textContent = `바이낸스 요청 한도 조절 중… ${sec}초 뒤 이어서 검사 (${done}/${list.length})`; };
+  await Promise.all(Array.from({ length: 3 }, worker));
+  throttleNote = null;
   if (my !== scanGen) return;
   scanDone(`${list.length}개 중 ${results.length}개 발견 (${m === 'F' ? '선물' : '현물'} · ${tf})${err ? ` · 실패 ${err}` : ''}`);
   if (!results.length) $('scanList').innerHTML = err === list.length
@@ -1269,7 +1324,7 @@ async function runBacktest() {
     while (idx < list.length && my === scanGen) {
       const sym = list[idx++];
       try {
-        const k = await api(m, `/klines?symbol=${sym}&interval=${tf}&limit=1000`);
+        const k = await klinesC(m, sym, tf, 1000);
         const b = k.map(toBar), n = b.length, rsi = calcRSI(b), last = n - 2; // 마지막 봉은 진행 중이라 제외
         if (o.top !== 'cur' && isFlat(b)) { done++; continue; }
         if (n > 60) { A.from = Math.min(A.from, b[0].time); A.to = Math.max(A.to, b[last].time); }
@@ -1297,7 +1352,7 @@ async function runBacktest() {
           A.mae.push(bear ? (hi - entry) / entry * 100 : (entry - lo) / entry * 100);
         }
         if (cnt) per.push({ s: sym, n: cnt, win: w10 / cnt * 100, avg: s10 / cnt });
-      } catch (e) { err++; lastErr = e.message; if (/429|418/.test(e.message)) { scanGen++; scanDone('요청 한도 초과, 1분 뒤 다시 시도해 주세요'); renderBacktest(A, per, ctx, true); return; } }
+      } catch (e) { err++; lastErr = e.message; if (/418/.test(e.message)) { scanGen++; throttleNote = null; scanDone(e.message); renderBacktest(A, per, ctx, true); return; } }
       done++;
       if (my === scanGen) {
         $('scanBar').style.width = (done / list.length * 100) + '%';
@@ -1307,7 +1362,9 @@ async function runBacktest() {
       await sleep(300);
     }
   };
-  await Promise.all(Array.from({ length: 4 }, worker));
+  throttleNote = sec => { if (my === scanGen) $('scanInfo').textContent = `바이낸스 요청 한도 조절 중… ${sec}초 뒤 이어서 계산 (${done}/${list.length})`; };
+  await Promise.all(Array.from({ length: 3 }, worker));
+  throttleNote = null;
   if (my !== scanGen) return;
   renderBacktest(A, per, ctx);
   scanDone(`${list.length}개 종목 · 신호 ${A.sig}개${err ? ` · 실패 ${err} (${lastErr})` : ''}`);
