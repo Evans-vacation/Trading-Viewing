@@ -123,7 +123,7 @@ input{width:104px;text-transform:uppercase}
 .sh-opts label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--mute)}
 .sh-opts select{width:100%;height:32px;font-size:12px}
 #scan .o{display:none}
-#scan[data-mode=div] .o-div,#scan[data-mode=vw] .o-vw,#scan[data-mode=gold] .o-gold,#scan[data-mode=eden] .o-eden,#scan[data-mode=cross] .o-cross,#scan[data-mode=penta] .o-penta,#scan[data-mode=vol] .o-vol{display:flex}
+#scan[data-mode=div] .o-div,#scan[data-mode=vw] .o-vw,#scan[data-mode=gold] .o-gold,#scan[data-mode=eden] .o-eden,#scan[data-mode=cross] .o-cross,#scan[data-mode=penta] .o-penta,#scan[data-mode=brk] .o-brk,#scan[data-mode=vol] .o-vol{display:flex}
 .chip{display:inline-block;min-width:18px;padding:0 5px;margin-left:3px;border-radius:3px;font-size:10px;font-weight:700;background:var(--line);color:var(--ink);text-align:center}
 .chip.hot{background:#f0b90b;color:#181a20}
 .sh-run{display:flex;align-items:center;gap:10px;padding:8px 12px}
@@ -200,7 +200,7 @@ input{width:104px;text-transform:uppercase}
       <div class="sh-head"><b id="scanTitle">RSI 다이버전스 검색</b><button id="scanX" aria-label="닫기">×</button></div>
       <div class="sh-tabs"><button type="button" data-tab="main">📈 다이버전스·패턴</button><button type="button" data-tab="vol">🔥 거래량 폭발</button></div>
       <div class="sh-opts">
-        <label class="o-main">검색 종류<select id="sMode"><option value="div">RSI 다이버전스</option><option value="vw">VWMA100 터치</option><option value="gold">완벽 정배열 + 매집 (goline)</option><option value="eden">EDEN 지지/반전 (hill)</option><option value="cross">50일선 변곡점 (cross)</option><option value="penta">펜타 5단계 (combine)</option></select></label>
+        <label class="o-main">검색 종류<select id="sMode"><option value="div">RSI 다이버전스</option><option value="vw">VWMA100 터치</option><option value="gold">완벽 정배열 + 매집 (goline)</option><option value="eden">EDEN 지지/반전 (hill)</option><option value="cross">50일선 변곡점 (cross)</option><option value="penta">펜타 5단계 (combine)</option><option value="brk">전고점 돌파</option></select></label>
         <label class="o o-div">유형<select id="sType"><option value="both" selected>둘 다 (하락 + 상승)</option><option value="bear">하락 (가격 고점↑ RSI 고점↓)</option><option value="bull">상승 (가격 저점↓ RSI 저점↑)</option></select></label>
         <label>시간봉<select id="sTf"><option value="15m">15분</option><option value="1h">1시간</option><option value="4h" selected>4시간</option><option value="1d">1일</option></select></label>
         <label>대상<select id="sTop"><option value="50">거래대금 상위 50</option><option value="100" selected>거래대금 상위 100</option><option value="200">거래대금 상위 200</option><option value="9999">전체</option><option value="cur">지금 보는 코인만</option></select></label>
@@ -215,6 +215,10 @@ input{width:104px;text-transform:uppercase}
         <label class="o o-cross">돌파 임박 기준 (50선↔100/200선)<select id="cNear"><option value="3" selected>3% 이내</option><option value="5">5% 이내</option></select></label>
         <label class="o o-penta">표시 단계<select id="pStage"><option value="any" selected>아무 단계나 (단계 많은 순)</option><option value="1">1단계 정석: VWMA 밀착</option><option value="2">2단계 추세: 시장대비 강세</option><option value="3">3단계 반등: 4H RSI 과매도</option><option value="4">4단계 컴바인: 확장 독립선</option><option value="5">5단계 교집합 (1+2+3)</option></select></label>
         <label class="o o-penta">4H RSI 과매도 기준<select id="pRsi"><option value="25" selected>25 이하</option><option value="30">30 이하</option></select></label>
+        <label class="o o-brk">전고점 기준<select id="bN"><option value="30">최근 30봉 최고가</option><option value="60" selected>최근 60봉 최고가</option><option value="120">최근 120봉 최고가</option><option value="250">최근 250봉 최고가</option></select></label>
+        <label class="o o-brk">언제 뚫었나<select id="bRecent"><option value="1">지금 진행 중인 봉</option><option value="2">최근 2봉 이내</option><option value="3" selected>최근 3봉 이내</option><option value="5">최근 5봉 이내</option></select></label>
+        <label class="o o-brk">돌파봉 거래량<select id="bVol"><option value="0">상관없음</option><option value="1.5" selected>평소 1.5배 이상</option><option value="2">평소 2배 이상</option><option value="3">평소 3배 이상</option></select></label>
+        <label class="o o-brk">추가 조건<select id="bMa"><option value="any" selected>상관없음</option><option value="above">MA200 위에서 돌파</option><option value="cross">바닥에서 올라오며 MA200도 돌파</option></select></label>
         <label class="o o-vol">거래량 배수 (직전 20봉 평균 대비)<select id="xMult"><option value="3">3배 이상</option><option value="5" selected>5배 이상</option><option value="10">10배 이상</option><option value="20">20배 이상</option></select></label>
         <label class="o o-vol">언제 터졌나<select id="xRecent"><option value="1">지금 진행 중인 봉</option><option value="2">최근 2봉 이내</option><option value="3" selected>최근 3봉 이내</option><option value="5">최근 5봉 이내</option></select></label>
         <label class="o o-vol">캔들 방향<select id="xDir"><option value="up" selected>양봉만 (매수 폭발)</option><option value="down">음봉만 (매도 폭발)</option><option value="all">전체</option></select></label>
@@ -946,7 +950,8 @@ function scanOpts() {
   return { type: $('sType').value, th: +$('sTh').value, diff: +$('sDiff').value, recent: +$('sRecent').value, top: $('sTop').value === 'cur' ? 'cur' : +$('sTop').value, minGap, maxGap };
 }
 let divSeries = [], divKey = '', focus = null;
-function clearDivs() { divSeries.forEach(s => { try { chart.removeSeries(s) } catch (e) {} }); divSeries = []; try { candle.setMarkers([]) } catch (e) {} }
+let brkLine = null;
+function clearDivs() { if (brkLine) { try { candle.removePriceLine(brkLine) } catch (e) {} brkLine = null; } divSeries.forEach(s => { try { chart.removeSeries(s) } catch (e) {} }); divSeries = []; try { candle.setMarkers([]) } catch (e) {} }
 function updateDivs(force) {
   const o = scanOpts(), key = [bars.length, bars[0] && bars[0].time, show.div, show.rsi, JSON.stringify(o), focus && focus.t2].join('|');
   if (!force && key === divKey) { updateLive(); return; }
@@ -986,6 +991,7 @@ function updateDivs(force) {
     }
     marks.push({ time: bars[x.i2].time, position: bear ? 'aboveBar' : 'belowBar', color: col, shape: bear ? 'arrowDown' : 'arrowUp', text: bear ? '하락D' : '상승D' });
   }
+  if (vwMark != null && focus.hi) brkLine = candle.createPriceLine({ price: focus.hi, color: 'rgba(240,185,11,.7)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '전고' });
   if (vwMark != null && bars.some(b => b.time === vwMark)) marks.push({ time: vwMark, position: 'belowBar', color: '#ffffff', shape: 'arrowUp', text: vwLabel || 'VWMA 터치' });
   // 검색 패널에서 고른 검색 종류의 신호도 지금 차트에 표시 (마감된 봉 기준, 조건을 처음 만족한 봉)
   let sigInfo = '';
@@ -1114,7 +1120,7 @@ function vwCheck(b, A, i, o) {
 const MODES = {
   div: { name: 'RSI 다이버전스' }, vw: { name: 'VWMA100 터치', tf: '1d' },
   gold: { name: '완벽 정배열 + 매집', tf: '1d' }, eden: { name: 'EDEN 지지/반전', tf: '1d' },
-  cross: { name: '50일선 변곡점', tf: '1d' }, penta: { name: '펜타 5단계', tf: '1d', noBt: true }, vol: { name: '거래량 폭발', tf: '1d' }
+  cross: { name: '50일선 변곡점', tf: '1d' }, penta: { name: '펜타 5단계', tf: '1d', noBt: true }, vol: { name: '거래량 폭발', tf: '1d' }, brk: { name: '전고점 돌파', tf: '4h' }
 };
 // 스테이블코인·법정화폐·래핑 토큰 (가격이 고정되거나 다른 코인을 그대로 따라감)
 const STABLE = /^(USDC|BUSD|DAI|FDUSD|TUSD|TUSDB|USDP|PAX|PYUSD|USDE|SUSDE|USDD|USD0|USDS|SUSDS|USDX|WUSD|XUSD|RLUSD|USD1|USDF|USDG|USDQ|USDR|USDL|BFUSD|LISUSD|FRAX|FXUSD|LUSD|GUSD|SUSD|CUSD|CRVUSD|GHO|DOLA|MIM|UST|EURA|EUR|EURI|AEUR|EURC|EURT|EURS|GBP|AUD|BRL|TRY|JPY|IDRT|BIDR|BVND|UAH|NGN|RUB|ZAR|PLN|RON|ARS|MXN|COP|CZK|WBTC|WETH|WBNB|STETH|WSTETH|BETH|WBETH|BNSOL|CBBTC|BTCB)USDT$/;
@@ -1155,6 +1161,22 @@ const CHECK = {
     if (o.ePat !== 'all' && !(o.ePat === pat || (o.ePat !== '12' && pat === '12'))) return null;
     return { pat, maGap: gap * 100, vwDist: (x.close / w - 1) * 100, boost: X.v20[i] > 0 ? x.volume / X.v20[i] * 100 : 0, label: pat === '12' ? '①+②' : pat === '1' ? '①지지' : '②반전' };
   },
+  // 전고점 돌파: 이 봉 종가가 직전 N봉 최고가(최소 5봉 전에 만든 고점)를 처음으로 넘음
+  brk(b, X, i, o) {
+    const N = o.bN; if (i < N + 2) return null;
+    let hi = -Infinity, hiIdx = -1;
+    for (let j = i - N; j < i; j++) if (b[j].high > hi) { hi = b[j].high; hiIdx = j; }
+    if (hiIdx > i - 5) return null;                        // 바로 직전에 만든 고점은 '전고'로 안 봄
+    const x = b[i]; if (!(x.close > hi)) return null;
+    let hiP = -Infinity; for (let j = i - 1 - N; j < i - 1; j++) hiP = Math.max(hiP, b[j].high);
+    if (b[i - 1].close > hiP) return null;                 // 이미 전 봉에서 뚫은 건 제외 (처음 뚫은 봉만)
+    const avg = X.v20[i - 1], volx = avg ? x.volume / avg : null;
+    if (o.bVol && !(volx >= o.bVol)) return null;
+    const t = X.ma200[i];
+    if (o.bMa === 'above' && !(t && x.close > t)) return null;
+    if (o.bMa === 'cross') { const tPast = X.ma200[i - Math.min(N, 30)]; if (!(t && x.close > t && tPast && b[i - Math.min(N, 30)].close < tPast)) return null; }
+    return { hi, hiAgo: i - hiIdx, hiTime: b[hiIdx].time, over: (x.close / hi - 1) * 100, volx, t200: t ? (x.close / t - 1) * 100 : null, label: `전고돌파 ${fmt(hi, decimals(hi))}` };
+  },
   // 거래량 폭발: 이 봉 거래량 ÷ 직전 20봉 평균 거래량 ≥ 배수, 캔들 방향, MA200 위치
   vol(b, X, i, o) {
     if (i < 21) return null;
@@ -1176,7 +1198,7 @@ const CHECK = {
     return { g100: g100 * 100, g200: g200 * 100, acc: accScore(b, X, i), vwGap: X.vw[i] ? (c / X.vw[i] - 1) * 100 : null, label: '변곡점' };
   }
 };
-function modeOpts() { return { xMult: +$('xMult').value, xRecent: +$('xRecent').value, xDir: $('xDir').value, xPos: $('xPos').value, gAcc: +$('gAcc').value, ePat: $('ePat').value, cNear: +$('cNear').value / 100, pStage: $('pStage').value, pRsi: +$('pRsi').value }; }
+function modeOpts() { return { bN: +$('bN').value, bRecent: +$('bRecent').value, bVol: +$('bVol').value, bMa: $('bMa').value, xMult: +$('xMult').value, xRecent: +$('xRecent').value, xDir: $('xDir').value, xPos: $('xPos').value, gAcc: +$('gAcc').value, ePat: $('ePat').value, cNear: +$('cNear').value / 100, pStage: $('pStage').value, pRsi: +$('pRsi').value }; }
 // combine_ver3.py: 시장 기준 = BTC/ETH/스테이블 제외 거래대금 상위 40개 알트의 평균 (VWMA100 비율, 3봉 수익률)
 async function pentaBench(m, tf, tickers) {
   const alts = tickers.filter(t => /USDT$/.test(t.symbol) && !/^(BTC|ETH)USDT$/.test(t.symbol) && !isStable(t.symbol) && +t.quoteVolume > 0 && Date.now() - t.closeTime < 6 * 3600e3)
@@ -1235,7 +1257,7 @@ function scanLabel() {
 }
 $('sTf').addEventListener('change', scanLabel);
 $('sMode').addEventListener('change', () => { const M = MODES[mode()]; $('sTf').value = M.tf || '4h'; results = []; $('scanList').innerHTML = '<div class="empty">조건을 고르고 <b>검색 시작</b> 또는 <b>백테스트</b>를 누르세요.</div>'; scanLabel(); });
-['sType', 'sTh', 'sDiff', 'sGap', 'sMode', 'vBand', 'vGap', 'vDir', 'gAcc', 'ePat', 'cNear', 'xMult', 'xDir', 'xPos'].forEach(id => $(id).addEventListener('change', () => { scanLabel(); updateDivs(true); }));
+['sType', 'sTh', 'sDiff', 'sGap', 'sMode', 'vBand', 'vGap', 'vDir', 'gAcc', 'ePat', 'cNear', 'xMult', 'xDir', 'xPos', 'bN', 'bVol', 'bMa'].forEach(id => $(id).addEventListener('change', () => { scanLabel(); updateDivs(true); }));
 $('btGo').onclick = () => { if ($('btGo').classList.contains('stop')) { scanGen++; scanDone('중지됨'); } else runBacktest(); };
 $('scanGo').onclick = () => { if ($('scanGo').classList.contains('stop')) { scanGen++; scanDone('중지됨'); } else runScan(); };
 function scanDone(t) { $('scanGo').classList.remove('stop'); $('scanGo').textContent = '검색 시작'; $('btGo').classList.remove('stop'); $('btGo').textContent = '백테스트'; $('scanGo').disabled = false; $('btGo').disabled = !!MODES[mode()].noBt || (mode() === 'div' && $('sType').value === 'both'); if (t) $('scanInfo').textContent = t; }
@@ -1273,6 +1295,14 @@ async function runScan() {
             results.push({ kind: 'vw', s: t.symbol, m, tf, ...x, rs: rr == null || btcRet == null ? null : rr - btcRet, price: b[L].close, t2: b[L].time, chg: +t.priceChangePercent, qv: +t.quoteVolume });
             renderResults(m, tf);
           }
+          done++;
+          if (my === scanGen) { $('scanBar').style.width = (done / list.length * 100) + '%'; $('scanInfo').textContent = `${done}/${list.length} 검사 · ${results.length}개 발견`; }
+          await sleep(60); continue;
+        }
+        if (md === 'brk') {
+          const b = k.map(toBar), X = indArrays(b), n = b.length; let hit = null;
+          for (let i = n - 1; i >= Math.max(0, n - mo.bRecent) && !hit; i--) { const res = CHECK.brk(b, X, i, mo); if (res) hit = { ...res, i }; }
+          if (hit && my === scanGen) { results.push({ kind: 'brk', s: t.symbol, m, tf, ...hit, ago: n - 1 - hit.i, price: b[n - 1].close, t2: b[hit.i].time, chg: +t.priceChangePercent, qv: +t.quoteVolume }); renderResults(m, tf); }
           done++;
           if (my === scanGen) { $('scanBar').style.width = (done / list.length * 100) + '%'; $('scanInfo').textContent = `${done}/${list.length} 검사 · ${results.length}개 발견`; }
           await sleep(60); continue;
@@ -1430,6 +1460,18 @@ function renderResults(m, tf) {
   const box = $('scanList');
   if (!results.length) { box.innerHTML = '<div class="empty">아직 찾은 종목이 없어요.</div>'; return; }
   const K = results[0].kind;
+  if (K === 'brk') {
+    results.sort((a, b) => a.ago - b.ago || (b.volx || 0) - (a.volx || 0));
+    box.innerHTML = `<div style="color:var(--mute);font-size:11px;padding:2px 8px 6px;line-height:1.5">종가가 이전 고점(최소 5봉 전)을 처음 넘은 봉 · 최근에 뚫은 순 · 진행 중인 봉 포함</div>` + results.map((x, i) => {
+      const d = decimals(x.hi);
+      return `<button class="res${focus && focus.s === x.s && focus.t2 === x.t2 ? ' on' : ''}" data-r="${i}">
+        <span class="n">${x.s.replace(/USDT$/, '')}<span class="chip hot">전고 ${pc(x.over)}</span></span>
+        <span class="a" style="color:${x.chg >= 0 ? 'var(--up)' : 'var(--down)'}">24h ${x.chg >= 0 ? '+' : ''}${x.chg.toFixed(2)}%</span>
+        <span class="d">${x.ago === 0 ? '<b style="color:#f0b90b">진행 중인 봉</b>' : x.ago + '봉 전'} 돌파 · 전고 <b style="color:var(--ink)">${fmt(x.hi, d)}</b> (${x.hiAgo}봉 전 고점)${x.volx ? ` · 거래량 ${x.volx.toFixed(1)}배` : ''}${x.t200 == null ? '' : ` · MA200 대비 ${pc(x.t200)}`}</span>
+      </button>`;
+    }).join('');
+    return;
+  }
   if (K === 'vol') {
     results.sort((a, b) => b.mult - a.mult);
     box.innerHTML = `<div style="color:var(--mute);font-size:11px;padding:2px 8px 6px;line-height:1.5">직전 20봉 평균 거래량 대비 몇 배 터졌는지 · 배수 큰 순 · 진행 중인 봉 포함</div>` + results.map((x, i) => {
@@ -1506,7 +1548,7 @@ $('scanList').onclick = e => {
   const b = e.target.closest('[data-r]'); if (!b) return;
   const x = results[+b.dataset.r];
   if (x.kind && x.kind !== 'div') {
-    focus = { s: x.s, m: x.m, t2: x.t2, tf: x.tf, type: 'vw', label: x.kind === 'vw' ? 'VWMA 터치' : x.label };
+    focus = { s: x.s, m: x.m, t2: x.t2, tf: x.tf, type: 'vw', label: x.kind === 'vw' ? 'VWMA 터치' : x.label, hi: x.kind === 'brk' ? x.hi : null };
     let ch = false; for (const k of ['vwma', '200', ...(['gold', 'cross', 'eden'].includes(x.kind) ? ['50', '100'] : []), ...(x.kind === 'vol' ? ['vol'] : [])]) if (!show[k]) { show[k] = true; ch = true; }
     if (ch) { save('bc_show4', JSON.stringify(show)); syncEyes(); }
   } else {
