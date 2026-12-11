@@ -299,7 +299,9 @@ S.rsi = chart.addLineSeries({ color: '#f0a03c', lineWidth: 1, priceScaleId: 'rsi
   priceFormat: { type: 'price', precision: 2, minMove: 0.01 }, autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) });
 [70, 30].forEach(p => S.rsi.createPriceLine({ price: p, color: 'rgba(149,152,161,.55)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false }));
 S.rsi.createPriceLine({ price: 50, color: 'rgba(149,152,161,.25)', lineWidth: 1, lineStyle: 3, axisLabelVisible: false });
-S.vol = chart.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'volume' }, priceLineVisible: false });
+// 거래량 칸은 원화 거래대금으로 표시 (막대 높이·오른쪽 숫자 모두 ₩)
+const krwShort = v => !isFinite(v) || v <= 0 ? '' : v >= 1e12 ? '₩' + (v / 1e12).toFixed(v >= 1e13 ? 0 : 1) + '조' : v >= 1e8 ? '₩' + (v / 1e8).toFixed(v >= 1e10 ? 0 : 1) + '억' : v >= 1e4 ? '₩' + Math.round(v / 1e4).toLocaleString() + '만' : '₩' + Math.round(v).toLocaleString();
+S.vol = chart.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'custom', minMove: 1, formatter: krwShort }, priceLineVisible: false });
 
 // ── 영역 배치: 가격 / RSI / 거래량
 let M = {};
@@ -366,7 +368,7 @@ function compute() {
   ind = out;
 }
 const series = key => { const a = []; for (let i = 0; i < bars.length; i++) if (ind[key][i] != null) a.push({ time: bars[i].time, value: ind[key][i] }); return a; };
-const volBar = b => ({ time: b.time, value: b.volume, color: b.close >= b.open ? 'rgba(46,189,133,.6)' : 'rgba(246,70,93,.6)' });
+const volBar = b => ({ time: b.time, value: (b.quote || b.volume * b.close) * (FX.rate || 1450), color: b.close >= b.open ? 'rgba(46,189,133,.6)' : 'rgba(246,70,93,.6)' });
 
 function drawIndicators() {
   compute();
@@ -486,7 +488,7 @@ async function fetchFx() {
     async () => { const j = await (await fetch('https://quotation-api-cdn.dunamu.com/v1/forex/recent?codes=FRX.KRWUSD')).json(); return { rate: +j[0].basePrice, src: '하나은행 고시 (네이버 환율과 같은 출처)', at: `${j[0].date} ${j[0].time}` }; },
     async () => { const j = await (await fetch('https://open.er-api.com/v6/latest/USD')).json(); return { rate: +j.rates.KRW, src: 'ExchangeRate-API (하루 1회 갱신, 대체 출처)', at: j.time_last_update_utc }; }
   ];
-  for (const f of tries) { try { const x = await f(); if (x.rate > 500 && x.rate < 3000) { FX = x; save('bc_fx', String(x.rate)); paintKrw(); return; } } catch (e) {} }
+  for (const f of tries) { try { const x = await f(); if (x.rate > 500 && x.rate < 3000) { const chg = Math.abs((FX.rate || 0) - x.rate) > 0.5; FX = x; save('bc_fx', String(x.rate)); paintKrw(); if (chg && bars.length && show.vol) S.vol.setData(bars.map(volBar)); return; } } catch (e) {} }
   if (!FX.rate) FX = { rate: 1450, src: '환율 조회 실패 · 임시값 1,450원', at: '' };
   paintKrw();
 }
