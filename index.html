@@ -84,6 +84,9 @@ input{width:104px;text-transform:uppercase}
 #legend.folded .ind{display:none}
 .band{position:absolute;left:0;z-index:1;background:rgba(126,87,194,.1);pointer-events:none;display:none}
 .divider{position:absolute;left:0;right:var(--side);height:1px;background:var(--line);z-index:2;pointer-events:none;display:none}
+#paneAxis{position:absolute;inset:0;pointer-events:none;z-index:2}
+#paneAxis .axl{position:absolute;padding-left:7px;color:#b2b5be;transform:translateY(-50%);white-space:nowrap;font-variant-numeric:tabular-nums}
+#paneAxis .axt{position:absolute;height:1px;background:#3a3f4b}
 #liqCv{position:absolute;top:0;left:0;z-index:2;pointer-events:none}
 #liqInfo{position:absolute;left:8px;z-index:3;font-size:12px;line-height:1.55;color:var(--mute);pointer-events:none;display:none;background:rgba(22,26,37,.88);border:1px solid var(--line);border-radius:6px;padding:6px 9px}
 #liqInfo b{color:var(--ink);font-weight:600}
@@ -188,6 +191,7 @@ input{width:104px;text-transform:uppercase}
     <div id="chart"></div>
     <div id="band" class="band"></div>
     <div id="d1" class="divider"></div><div id="d2" class="divider"></div>
+    <div id="paneAxis"></div>
     <div id="legend" class="lg"></div>
     <div id="rlegend" class="lg"></div>
     <div id="vlegend" class="lg"></div>
@@ -300,7 +304,7 @@ S.rsi = chart.addLineSeries({ color: '#f0a03c', lineWidth: 1, priceScaleId: 'rsi
 [70, 30].forEach(p => S.rsi.createPriceLine({ price: p, color: 'rgba(149,152,161,.55)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false }));
 S.rsi.createPriceLine({ price: 50, color: 'rgba(149,152,161,.25)', lineWidth: 1, lineStyle: 3, axisLabelVisible: false });
 // 거래량 칸은 원화 거래대금으로 표시 (막대 높이·오른쪽 숫자 모두 ₩)
-const krwShort = v => !isFinite(v) || v <= 0 ? '' : v >= 1e12 ? '₩' + (v / 1e12).toFixed(v >= 1e13 ? 0 : 1) + '조' : v >= 1e8 ? '₩' + (v / 1e8).toFixed(v >= 1e10 ? 0 : 1) + '억' : v >= 1e4 ? '₩' + Math.round(v / 1e4).toLocaleString() + '만' : '₩' + Math.round(v).toLocaleString();
+const krwShort = v => !isFinite(v) || v <= 0 ? '' : v >= 1e12 ? '₩' + +(v / 1e12).toFixed(v >= 1e13 ? 0 : 1) + '조' : v >= 1e8 ? '₩' + (+(v / 1e8).toFixed(v >= 1e10 ? 0 : 1)).toLocaleString() + '억' : v >= 1e4 ? '₩' + Math.round(v / 1e4).toLocaleString() + '만' : '₩' + Math.round(v).toLocaleString();
 S.vol = chart.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'custom', minMove: 1, formatter: krwShort }, priceLineVisible: false });
 
 // ── 영역 배치: 가격 / RSI / 거래량
@@ -315,6 +319,23 @@ function layout() {
   if (M.rsi) chart.priceScale('rsi').applyOptions({ scaleMargins: M.rsi });
   if (M.vol) chart.priceScale('vol').applyOptions({ scaleMargins: M.vol });
   requestAnimationFrame(overlay);
+}
+// 가격축 숫자는 가격 칸 안에서만 (RSI·거래량 칸 높이에 찍히는 가격 눈금 숨김)
+let mainBottomPx = Infinity;
+function offMain(p) { try { const y = candle.priceToCoordinate(p); return y != null && y > mainBottomPx; } catch (e) { return false; } }
+// RSI 칸·거래량 칸 전용 눈금을 오른쪽 축에 따로 그림
+const niceNum = v => { const e = Math.pow(10, Math.floor(Math.log10(v))), f = v / e; return (f >= 5 ? 5 : f >= 2 ? 2 : 1) * e; };
+function paneAxis(H, W) {
+  const box = $('paneAxis'), out = [], cw = $('chart').clientWidth, fs = (FS[fsIdx] ? FS[fsIdx].ax : 13) - 1;
+  const lab = (y, t) => out.push(`<div class="axt" style="top:${Math.round(y)}px;left:${cw - W}px;width:5px"></div><div class="axl" style="top:${Math.round(y)}px;left:${cw - W}px;font-size:${fs}px">${t}</div>`);
+  if (M.rsi && show.rsi && bars.length) for (const v of [70, 50, 30]) { const y = S.rsi.priceToCoordinate(v); if (y != null) lab(y, v); }
+  if (M.vol && show.vol && bars.length) {
+    const r = chart.timeScale().getVisibleLogicalRange(); let mx = 0;
+    const a = Math.max(0, Math.floor(r ? r.from : 0)), b = Math.min(bars.length - 1, Math.ceil(r ? r.to : bars.length - 1));
+    for (let i = a; i <= b; i++) { const v = volBar(bars[i]).value; if (v > mx) mx = v; }
+    if (mx > 0) { const st = niceNum(mx / 2); for (let v = st; v <= mx * 1.001; v += st) { const y = S.vol.priceToCoordinate(v); if (y != null && y > H * M.vol.top - 4) lab(y, krwShort(v)); } }
+  }
+  box.innerHTML = out.join('');
 }
 function overlay() {
   const H = $('wrap').clientHeight - (chart.timeScale().height() || 28);
@@ -331,6 +352,8 @@ function overlay() {
     if (y1 != null && y2 != null) { band.style.display = 'block'; band.style.top = y1 + 'px'; band.style.height = (y2 - y1) + 'px'; band.style.right = (W + ($('wrap').clientWidth - $('chart').clientWidth)) + 'px'; }
   } else band.style.display = 'none';
   $('toLive').style.top = (H - 40) + 'px';
+  const nb = H * (1 - ((M.main && M.main.bottom) || 0)) + 6; if (Math.abs(nb - mainBottomPx) > 1) { mainBottomPx = nb; chart.applyOptions({}); }
+  paneAxis(H, W);
   if (typeof drawLiq === 'function') drawLiq();
 }
 new ResizeObserver(() => requestAnimationFrame(overlay)).observe($('wrap'));
@@ -385,7 +408,7 @@ let pending = false;
 const drawSoon = () => { if (pending) return; pending = true; setTimeout(() => { pending = false; drawIndicators(); }, 400); };
 function setPrecision() {
   // 가격축이 RSI·거래량 칸까지 이어져서 생기는 0 이하 숫자는 표시하지 않음
-  const d = decimals(bars.length ? bars[bars.length - 1].close : 1), f = { type: 'custom', minMove: 1 / 10 ** d, formatter: p => p <= 0 ? '' : p.toFixed(d) };
+  const d = decimals(bars.length ? bars[bars.length - 1].close : 1), f = { type: 'custom', minMove: 1 / 10 ** d, formatter: p => p <= 0 || offMain(p) ? '' : p.toFixed(d) };
   [candle, S[7], S[25], S[50], S[100], S[200], S.vwma, S.bbU, S.bbM, S.bbL].forEach(s => s.applyOptions({ priceFormat: f }));
 }
 
